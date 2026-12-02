@@ -2,46 +2,39 @@
 set -eu
 
 binary=${TOGGL_E2E_BINARY:-}
-case "$binary" in
-    ''|/*) ;;
-    *) binary="$PWD/$binary" ;;
-esac
+case "$binary" in ''|/*) ;; *) binary="$PWD/$binary" ;; esac
 if [ -n "$binary" ] && { [ ! -f "$binary" ] || [ ! -r "$binary" ]; }; then
     printf 'TOGGL_E2E_BINARY must point to a readable file: %s\n' "$binary" >&2
     exit 1
 fi
 
 cd "$(dirname "$0")/../.."
-
-docker_arch=$(docker version --format '{{.Server.Arch}}')
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/toggl-cli-e2e.XXXXXXXX")
-container=${work_dir##*/}
-image="toggl-cli-e2e:${container#toggl-cli-e2e.}"
-
-cleanup() {
-    docker container rm -f "$container" >/dev/null 2>&1 || true
-    docker image rm "$image" >/dev/null 2>&1 || true
-    rm -rf -- "$work_dir"
-}
-
-trap cleanup EXIT
+trap 'rm -rf -- "$work_dir"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-mkdir "$work_dir/rootfs"
-export CGO_ENABLED=0 GOOS=linux GOARCH="$docker_arch"
-if [ -n "$binary" ]; then
-    cp "$binary" "$work_dir/rootfs/toggl"
-else
-    go build -o "$work_dir/rootfs/toggl" ./cmd/toggl
+if [ -z "$binary" ]; then
+    runtime_dir=${CARGO_TARGET_DIR:-target}
+    cargo build --locked --target x86_64-unknown-linux-musl --bin toggl
+    binary="$runtime_dir/x86_64-unknown-linux-musl/debug/toggl"
 fi
-go test -c -tags=e2e -o "$work_dir/rootfs/cli.test" ./test/e2e
-chmod 755 "$work_dir/rootfs/toggl" "$work_dir/rootfs/cli.test"
+cp "$binary" "$work_dir/toggl"
+cp test/e2e/cli.py "$work_dir/cli.py"
+chmod 755 "$work_dir" "$work_dir/toggl"
+chmod 644 "$work_dir/cli.py"
+openssl req -new -x509 -newkey rsa:2048 -nodes -days 1 \
+    -subj '/CN=api.track.toggl.com' \
+    -addext 'subjectAltName=DNS:api.track.toggl.com' \
+    -addext 'basicConstraints=critical,CA:FALSE' \
+    -keyout "$work_dir/key.pem" -out "$work_dir/cert.pem" 2>"$work_dir/openssl.log" || {
+        cat "$work_dir/openssl.log" >&2
+        exit 1
+    }
+chmod 644 "$work_dir/key.pem" "$work_dir/cert.pem"
 
-# Build a scratch image from the two static binaries.
-tar -C "$work_dir/rootfs" -cf "$work_dir/rootfs.tar" toggl cli.test
-docker import "$work_dir/rootfs.tar" "$image" >/dev/null
-docker run --rm --pull never --name "$container" --network none \
+docker run --rm --platform linux/amd64 --network none \
     --add-host api.track.toggl.com:127.0.0.1 --user 65532:65532 --cap-drop ALL \
     --read-only --tmpfs /tmp:nosuid,nodev,noexec,mode=1777 \
-    "$image" /cli.test -test.v -test.timeout=1m
+    --mount "type=bind,src=$work_dir,dst=/e2e,readonly" \
+    python:3.13-alpine python -B /e2e/cli.py
