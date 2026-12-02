@@ -59,10 +59,12 @@ Temporary Items
 .history
 .ionide
 
-# End of https://www.toptal.com/developers/gitignore/api/macos,visualstudiocode,deno
+# End of https://www.toptal.com/developers/gitignore/api/macos,visualstudiocode
 
 work_test_data
 out
 dist
 /toggl
 /toggl.exe
+
+/target/
