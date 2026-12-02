@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use anyhow::{Result, anyhow};
 use jiff::{Span, civil::Date};
 
@@ -7,7 +9,7 @@ use crate::model;
 use super::lists::{Field, select};
 use super::options::{SUMMARY_OPTIONS, unsigned_integer};
 use super::output::{clipboard, delimited, spreadsheet_text, terminal_text};
-use super::templates::{explicit_dates, settings, validate_output};
+use super::templates::{Period, settings, validate_output};
 use super::{App, Format, json, parse, usage};
 
 const ENTRY_FIELDS: &[Field<OutputEntry>] = &[
@@ -51,32 +53,36 @@ impl App<'_> {
         } else {
             SavedSummary::default()
         };
-        let mut saved = settings(saved, &options, &options.positional)?;
-        if let Some(month) = options.month {
-            let start = parse_month(month)?;
-            saved.start_date = start.to_string();
-            saved.end_date = start.last_of_month().to_string();
-            saved.days = None;
-        }
+        let saved = settings(saved, &options, &options.positional)?;
+        let month = options.month.map(parse_month).transpose()?;
         let format = validate_output(&saved)?;
         if format == Format::Json && options.daily_total {
             return Err(usage("--daily-total cannot be used with json format"));
         }
-        let explicit = explicit_dates(&saved, true)?;
+        let period = if let Some(from) = month {
+            Period::Dates {
+                from,
+                to: from.last_of_month(),
+            }
+        } else {
+            Period::from_saved(&saved)?
+                .ok_or_else(|| usage("summary requires start and end date or --days"))?
+        };
         self.validate_watch(options.watch, format)?;
         let config = self.load_config()?.config;
         let location = model::location(&config.timezone)?;
         let now = self.now.timestamp();
-        let (from, to) = if let Some(range) = explicit {
-            range
-        } else {
-            let today = location.to_datetime(now).date();
-            let days = i64::try_from(saved.days.unwrap() - 1)?;
-            let from = Span::new()
-                .try_days(days)
-                .and_then(|span| today.checked_sub(span))
-                .map_err(|_| usage("days is outside the supported date range"))?;
-            (from, today)
+        let (from, to) = match period {
+            Period::Dates { from, to } => (from, to),
+            Period::Days(days) => {
+                let today = location.to_datetime(now).date();
+                let previous = i64::try_from(days.get() - 1)?;
+                let from = Span::new()
+                    .try_days(previous)
+                    .and_then(|span| today.checked_sub(span))
+                    .map_err(|_| usage("days is outside the supported date range"))?;
+                (from, today)
+            }
         };
         let mut entries = self.client.time_entries(&config, from, to)?;
         entries.retain(|entry| {
@@ -87,21 +93,18 @@ impl App<'_> {
         });
         let summary = model::summarize(&entries, &location, now);
         if format == Format::Json {
-            return self.write_summary_text(&json(&summary)?, saved.clipboard);
+            return self.write_summary_text(&summary_json(&summary)?, saved.clipboard);
         }
         let projects = model::sorted_projects(self.client.projects(&config)?, false);
-        let days = model::date_range(from, to)
-            .map(|date| date.to_string())
-            .collect::<Vec<_>>();
+        let days = model::date_range(from, to).collect::<Vec<_>>();
         let mut totals = vec![0.0; days.len()];
         let mut rows = Vec::new();
         for project in &projects {
             let mut row = vec![spreadsheet_text(format, &project.display_name)];
-            let id = project.id.to_string();
             for (day, total) in days.iter().zip(&mut totals) {
                 let minutes = summary
                     .get(day)
-                    .and_then(|values| values.get(&id))
+                    .and_then(|values| values.get(&project.id))
                     .copied()
                     .unwrap_or(0.0);
                 *total += minutes;
@@ -123,28 +126,39 @@ impl App<'_> {
             rows.push(row);
         }
 
+        let labels = days.iter().map(ToString::to_string).collect::<Vec<_>>();
         let mut headers = vec!["Project"];
-        headers.extend(days.iter().map(String::as_str));
+        headers.extend(labels.iter().map(String::as_str));
         if format == Format::Table {
-            let (mut compact, mut minimal) = (vec!["Proj."], vec!["Proj."]);
+            let (mut compact, mut minimal) =
+                (vec![String::from("Proj.")], vec![String::from("Proj.")]);
             let same_year = from.year() == to.year();
             let same_month = same_year && from.month() == to.month();
-            let mut previous_month = "";
-            for day in &days {
-                let short = if same_year { &day[5..] } else { day };
-                compact.push(short);
-                let month = &day[..7];
-                minimal.push(if same_month || month == previous_month {
-                    day[8..].trim_start_matches('0')
+            let mut previous_month = None;
+            for (day, label) in days.iter().zip(&labels) {
+                let month = (day.year(), day.month());
+                let short = if same_year {
+                    format!("{:02}-{:02}", day.month(), day.day())
                 } else {
-                    short
-                });
-                previous_month = month;
+                    label.clone()
+                };
+                let minimal_label = if same_month || previous_month == Some(month) {
+                    day.day().to_string()
+                } else {
+                    short.clone()
+                };
+                compact.push(short);
+                minimal.push(minimal_label);
+                previous_month = Some(month);
             }
+            let alternatives = [
+                compact.iter().map(String::as_str).collect(),
+                minimal.iter().map(String::as_str).collect(),
+            ];
             return self.write_table(
                 &headers,
                 &rows,
-                &[compact, minimal],
+                &alternatives,
                 options.watch,
                 true,
                 saved.clipboard,
@@ -226,6 +240,21 @@ impl App<'_> {
     }
 }
 
+fn summary_json(summary: &model::Summary) -> Result<String> {
+    // Keep the established JSON order, which sorts the rendered keys as text.
+    let output: BTreeMap<_, BTreeMap<_, _>> = summary
+        .iter()
+        .map(|(date, minutes)| {
+            let projects = minutes
+                .iter()
+                .map(|(id, minutes)| (id.to_string(), minutes))
+                .collect();
+            (date.to_string(), projects)
+        })
+        .collect();
+    json(&output)
+}
+
 struct OutputEntry {
     id: i64,
     description: String,
@@ -252,4 +281,19 @@ fn parse_month(value: &str) -> Result<Date> {
     let year = std::str::from_utf8(year)?.parse::<i16>()?;
     let month = std::str::from_utf8(month)?.parse::<i8>()?;
     Date::new(year, month, 1).map_err(|_| usage("month must be a valid month"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn summary_json_orders_project_keys_as_text() {
+        let date = jiff::civil::date(2026, 5, 1);
+        let summary = model::Summary::from([(date, BTreeMap::from([(2, 0.5), (10, 1.0)]))]);
+        assert_eq!(
+            summary_json(&summary).unwrap(),
+            "{\n  \"2026-05-01\": {\n    \"10\": 1,\n    \"2\": 0.5\n  }\n}"
+        );
+    }
 }

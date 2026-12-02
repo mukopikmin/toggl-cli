@@ -1,3 +1,5 @@
+use std::num::NonZeroU64;
+
 use anyhow::{Result, anyhow, bail};
 use jiff::civil::Date;
 
@@ -41,30 +43,38 @@ pub fn settings(
     Ok(saved)
 }
 
-pub fn explicit_dates(saved: &SavedSummary, required: bool) -> Result<Option<(Date, Date)>> {
-    if let Some(days) = saved.days {
-        if !(1..=9_007_199_254_740_991).contains(&days) {
-            return Err(usage("days must be a positive safe integer"));
+pub(super) enum Period {
+    Dates { from: Date, to: Date },
+    Days(NonZeroU64),
+}
+
+impl Period {
+    pub(super) fn from_saved(saved: &SavedSummary) -> Result<Option<Self>> {
+        let has_dates = !saved.start_date.is_empty() || !saved.end_date.is_empty();
+        if let Some(days) = saved.days {
+            let days = NonZeroU64::new(days)
+                .filter(|days| days.get() <= 9_007_199_254_740_991)
+                .ok_or_else(|| usage("days must be a positive safe integer"))?;
+            if has_dates {
+                return Err(usage(
+                    "summary accepts either start and end date or --days, not both",
+                ));
+            }
+            return Ok(Some(Self::Days(days)));
         }
-        if !saved.start_date.is_empty() || !saved.end_date.is_empty() {
-            return Err(usage(
-                "summary accepts either start and end date or --days, not both",
-            ));
+        if !has_dates {
+            return Ok(None);
         }
-        return Ok(None);
+        if saved.start_date.is_empty() || saved.end_date.is_empty() {
+            return Err(usage("summary requires start and end date or --days"));
+        }
+        let from = parse_date(&saved.start_date)?;
+        let to = parse_date(&saved.end_date)?;
+        if from > to {
+            return Err(usage("start date must not be after end date"));
+        }
+        Ok(Some(Self::Dates { from, to }))
     }
-    if saved.start_date.is_empty() && saved.end_date.is_empty() && !required {
-        return Ok(None);
-    }
-    if saved.start_date.is_empty() || saved.end_date.is_empty() {
-        return Err(usage("summary requires start and end date or --days"));
-    }
-    let from = parse_date(&saved.start_date)?;
-    let to = parse_date(&saved.end_date)?;
-    if from > to {
-        return Err(usage("start date must not be after end date"));
-    }
-    Ok(Some((from, to)))
 }
 
 pub fn validate_output(saved: &SavedSummary) -> Result<Format> {
@@ -102,7 +112,7 @@ impl App<'_> {
         let templates = Templates::load(self.home.as_deref())?;
         for (name, saved) in &templates.entries {
             validate_output(saved)
-                .and_then(|_| explicit_dates(saved, false))
+                .and_then(|_| Period::from_saved(saved))
                 .map_err(|error| anyhow!("invalid template {name:?}: {error}"))?;
         }
         Ok(templates)
@@ -128,7 +138,7 @@ impl App<'_> {
                 };
                 let saved = settings(SavedSummary::default(), &options, dates)?;
                 validate_output(&saved)?;
-                explicit_dates(&saved, false)?;
+                Period::from_saved(&saved)?;
                 validate_name(name).map_err(|error| usage(error.to_string()))?;
                 let mut templates = self.load_templates()?;
                 if templates.entries.contains_key(*name) && !options.force {

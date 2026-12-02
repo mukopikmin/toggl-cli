@@ -76,7 +76,7 @@ impl TimeEntry {
     }
 }
 
-pub type Summary = BTreeMap<String, BTreeMap<String, f64>>;
+pub type Summary = BTreeMap<Date, BTreeMap<i64, f64>>;
 
 pub fn sorted_projects(mut projects: Vec<Project>, include_hidden: bool) -> Vec<Project> {
     projects.retain(|project| project.active && (include_hidden || !project.hidden));
@@ -116,12 +116,8 @@ pub fn summarize(entries: &[TimeEntry], location: &TimeZone, now: Timestamp) -> 
     let mut summary = Summary::new();
     for entry in entries {
         if let Some(id) = entry.project_id {
-            let date = location.to_datetime(entry.start.instant).date().to_string();
-            *summary
-                .entry(date)
-                .or_default()
-                .entry(id.to_string())
-                .or_default() += entry.minutes(now);
+            let date = location.to_datetime(entry.start.instant).date();
+            *summary.entry(date).or_default().entry(id).or_default() += entry.minutes(now);
         }
     }
     summary
@@ -158,8 +154,8 @@ mod tests {
             &location("Asia/Tokyo").unwrap(),
             "2026-05-02T12:00:00Z".parse().unwrap(),
         );
-        assert_eq!(summary["2026-05-01"]["9"], 2.0);
-        assert_eq!(summary["2026-05-02"]["3"], 1.0);
+        assert_eq!(summary[&jiff::civil::date(2026, 5, 1)][&9], 2.0);
+        assert_eq!(summary[&jiff::civil::date(2026, 5, 2)][&3], 1.0);
         assert_eq!(summary.len(), 2);
     }
 
