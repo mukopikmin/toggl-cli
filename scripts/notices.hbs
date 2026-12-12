@@ -1,0 +1,17 @@
+# Third-party notices
+
+This file records the licenses for dependencies used by toggl-cli and its
+release binaries. Regenerate it with `make notices` after dependency changes.
+
+{{#each licenses}}
+## {{name}}
+
+{{#each used_by}}
+- [{{crate.name}} {{crate.version}}](https://crates.io/crates/{{crate.name}}/{{crate.version}})
+{{/each}}
+
+````text
+{{{text}}}
+````
+
+{{/each}}

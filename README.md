@@ -1,6 +1,6 @@
 # toggl-cli
 
-A command-line tool for summarizing Toggl Track time by project and date.
+A Rust command-line tool for summarizing Toggl Track time by project and date.
 
 ## Install
 
@@ -32,8 +32,19 @@ release binary.
 
 ## Development
 
-Install Make and the Go version specified in [go.mod](go.mod). Run `make build`
-to build `out/toggl` and `make check` to run the standard checks.
-Run `make test-e2e` for end-to-end tests with Docker.
+Install Make, a C compiler, and Rustup. The toolchain is pinned in
+[`rust-toolchain.toml`](rust-toolchain.toml). Run `make build` to build `out/toggl`.
+
+```sh
+cargo install --locked cargo-about --version 0.9.3 --features cli
+cargo install --locked cargo-audit --version 0.23.0
+make check
+```
+
+`make test-e2e` uses Docker and OpenSSL to test a Linux x64 release binary
+against a local mock API. Install the `x86_64-unknown-linux-musl` Rust target and
+a musl C toolchain to build it locally, or set `TOGGL_E2E_BINARY` to a prebuilt
+binary. GitHub Actions builds release archives for Linux x64, macOS arm64, and
+Windows x64 on native runners.
 
 [Third-party notices](THIRD_PARTY_NOTICES.md)

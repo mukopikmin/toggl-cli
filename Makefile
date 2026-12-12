@@ -3,62 +3,71 @@
 VERSION ?=
 TARGET ?=
 ARGS ?=
-VULNDB ?= https://vuln.go.dev
 
-.PHONY: help fmt check-fmt check-shell check-notices check-vuln vet test test-e2e check-build check build run release
+.PHONY: help fmt check-fmt check-shell check-notices notices check-vuln vet test test-e2e check-build check build run release
 
 help:
 	@printf '%s\n' \
-	  'make check          Run the standard checks' \
-	  'make fmt            Format Go source files' \
+	  'make check          Run all CI checks' \
+	  'make fmt            Format Rust source files' \
 	  'make build          Build out/toggl' \
 	  'make run ARGS="..."  Run the CLI from source' \
-	  'make test           Run Go tests' \
-	  'make test-e2e       Run the CLI E2E tests in Docker' \
-	  '                    Set TOGGL_E2E_BINARY to test a prebuilt binary' \
-	  'make vet            Run static analysis' \
-	  'make check-vuln     Scan for known Go vulnerabilities' \
+	  'make test           Run Rust tests' \
+	  'make test-e2e       Test the release binary in Docker' \
+	  'make vet            Run Clippy' \
+	  'make notices        Regenerate third-party notices' \
+	  'make check-vuln     Audit Cargo.lock with RustSec' \
 	  'make release VERSION=0.1.0 [TARGET=linux-x64]' \
 	  '                    Build release archives in dist/'
 
 fmt:
-	gofmt -w .
+	cargo fmt --all
 
 check-fmt:
-	@test -z "$$(gofmt -l .)"
+	cargo fmt --all -- --check
 
 check-shell:
 	sh -n install.sh
-	sh -n scripts/install-completions.sh
 	sh -n scripts/build_release.sh
+	sh -n scripts/check_third_party_notices.sh
+	sh -n scripts/install-completions.sh
 	sh -n test/e2e/run.sh
-	bash -n internal/command/completions/bash
+	bash -n src/command/completions/bash
 
 check-notices:
 	sh scripts/check_third_party_notices.sh
 
+notices:
+	sh scripts/check_third_party_notices.sh --write
+
 vet:
-	go vet ./...
+	cargo clippy --locked --all-targets -- -D warnings
 
 test:
-	go test ./...
+	cargo test --locked
 
 test-e2e:
 	sh test/e2e/run.sh
 
 check-build:
-	go build ./...
+	cargo build --locked --bins
 
 check-vuln:
-	go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 -db "$(VULNDB)" ./...
+	cargo audit
 
 check: check-fmt check-shell check-notices vet test check-build check-vuln
 
 build:
-	go build -o ./out/toggl ./cmd/toggl
+	cargo build --locked --bin toggl
+	mkdir -p out
+	@if [ -f "$${CARGO_TARGET_DIR:-target}/debug/toggl.exe" ]; then \
+	  cp "$${CARGO_TARGET_DIR:-target}/debug/toggl.exe" out/toggl.exe; \
+	else \
+	  cp "$${CARGO_TARGET_DIR:-target}/debug/toggl" out/toggl; \
+	fi
 
 run:
-	go run ./cmd/toggl $(ARGS)
+	cargo run --locked --bin toggl -- $(ARGS)
 
 release:
 	@test -n "$(VERSION)" || { echo 'Usage: make release VERSION=0.1.0 [TARGET=linux-x64]' >&2; exit 1; }

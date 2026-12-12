@@ -2,12 +2,12 @@
 
 ## Changes
 
-- Keep changes scoped to the task. Follow existing Go conventions and prefer the
+- Keep changes scoped to the task. Follow existing Rust conventions and prefer the
   standard library. Add dependencies or abstractions only when justified.
 - Keep implementation, tests, and documentation in sync. Update the README and
-  related docs when their commands, options, configuration, outputs, Go
+  related docs when their commands, options, configuration, outputs, Rust
   requirements, or referenced paths change. Verify examples against the current
-  implementation, `go.mod`, and `Makefile` as applicable.
+  implementation, `Cargo.toml`, and `Makefile` as applicable.
 - Never commit credentials, API tokens, or local configuration files.
 
 ## CLI and package boundaries
@@ -16,14 +16,12 @@
   `project list` and `project sync`. Require a subcommand for resources. Keep
   standalone operations such as `summary` and `init` at the top level.
 - Use the same command names in parsing, dispatch, help, tests, and docs.
-- Use `internal/command` for CLI argument handling, terminal interaction, and
+- Use `src/command/` for CLI argument handling, terminal interaction, and
   output formatting.
-- Use `internal/usecase` to coordinate application workflows, such as retrieving
-  entries for a summary or selecting and saving projects during sync.
-- Use `internal/model` for application data and pure rules. Compute derived
+- Use `src/model.rs` for application data and pure rules. Compute derived
   models from their source models.
-- Use `internal/config` to read and write settings and summary templates in TOML.
-- Use `internal/toggl` for Toggl API calls and conversion to model types. Keep
+- Use `src/config.rs` and `src/config/` to read and write settings and summary templates in TOML.
+- Use `src/toggl.rs` for Toggl API calls and conversion to model types. Keep
   API DTOs private to the adapter.
 
 ## Tests and CI
@@ -38,7 +36,7 @@
   `.github/workflows/test.yml` as the source for CI checks. Rerun affected checks
   after further edits. Fix failures without weakening checks, and explain any
   necessary changes to the checks themselves.
-- Verify `go.mod` and `go.sum` after changing dependencies. Review `git diff`
+- Verify `Cargo.toml` and `Cargo.lock` after changing dependencies. Review `git diff`
   and `git status` for unintended changes before reporting results and any
   verification blockers.
 

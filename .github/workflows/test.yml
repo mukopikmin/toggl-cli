@@ -9,15 +9,18 @@ permissions:
   contents: read
 jobs:
   test:
-    name: Go
+    name: Rust
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
+      - name: Install development checks and Linux release tooling
+        run: |
+          rustup target add x86_64-unknown-linux-musl
+          cargo install --locked cargo-about --version 0.9.3 --features cli
+          cargo install --locked cargo-audit --version 0.23.0
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
       - name: Check formatting
         run: make check-fmt
       - name: Check installer syntax
@@ -38,3 +41,9 @@ jobs:
         run: make check-build
       - name: Check vulnerabilities
         run: make check-vuln
+  archives:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/build-archives.yml
+    with:
+      revision: ${{ github.sha }}
+      version: 0.0.0-e2e
