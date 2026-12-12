@@ -18,7 +18,7 @@
 - Use the same command names in parsing, dispatch, help, tests, and docs.
 - Use `src/command/` for CLI argument handling, terminal interaction, and
   output formatting.
-- Use `src/model.rs` for application data and pure rules. Compute derived
+- Use `src/model/` for application data and pure rules. Compute derived
   models from their source models.
 - Use `src/config.rs` and `src/config/` to read and write settings and summary templates in TOML.
 - Use `src/toggl.rs` for Toggl API calls and conversion to model types. Keep
