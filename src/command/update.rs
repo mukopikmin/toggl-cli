@@ -11,7 +11,7 @@ use regex::Regex;
 use serde::{Deserialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 
-use super::{App, usage};
+use super::App;
 
 const REPOSITORY: &str = "https://github.com/mukopikmin/toggl-cli";
 const API: &str = "https://api.github.com/repos/mukopikmin/toggl-cli";
@@ -28,7 +28,7 @@ pub(super) enum Channel {
 }
 
 impl Channel {
-    pub(super) fn name(self) -> &'static str {
+    fn name(self) -> &'static str {
         match self {
             Self::Stable => "stable",
             Self::Nightly => "nightly",
@@ -168,10 +168,9 @@ impl ReleaseSource<'_> {
 }
 
 impl App<'_> {
-    pub(super) fn update(&mut self, channel: Option<&str>) -> Result<()> {
+    pub(super) fn update(&mut self, channel: Option<Channel>) -> Result<()> {
         let channel = match channel {
-            Some(value) => Channel::from_str(value, false)
-                .map_err(|_| usage("channel must be stable or nightly"))?,
+            Some(channel) => channel,
             None if self.version == "nightly" || NIGHTLY.is_match(self.version) => Channel::Nightly,
             None => Channel::Stable,
         };

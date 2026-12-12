@@ -1,10 +1,10 @@
 use anyhow::Result;
-use clap::{Arg, CommandFactory, ValueEnum};
+use clap::{Arg, CommandFactory};
 
+use super::App;
 use super::lists::{CLIENT_FIELDS, PROJECT_FIELDS};
-use super::options::{Cli, Shell, option_names};
+use super::options::{Cli, Shell};
 use super::reports::entry_field_names;
-use super::{App, Format, update::Channel};
 
 impl App<'_> {
     pub(super) fn completion(&mut self, shell: Shell) -> Result<()> {
@@ -34,14 +34,11 @@ fn candidates(words: &[String]) -> Vec<String> {
     let mut command = &root;
     while command.has_subcommands() {
         let Some((name, tail)) = rest.split_first() else {
-            let mut names: Vec<_> = command.get_subcommands().map(|c| c.get_name()).collect();
-            if command.get_name() == root.get_name() {
-                names.extend(["--help", "-h", "--version"]);
-            }
-            return names
-                .into_iter()
-                .filter(|n| n.starts_with(current))
-                .map(String::from)
+            return command
+                .get_subcommands()
+                .map(|c| c.get_name().to_owned())
+                .chain(option_names(command).into_iter().map(|(key, _)| key))
+                .filter(|name| name.starts_with(current))
                 .collect();
         };
         let Some(next) = command.find_subcommand(name) else {
@@ -70,11 +67,13 @@ fn candidates(words: &[String]) -> Vec<String> {
     }
     for (key, arg) in &options {
         if current != key && matches_option(current, key) && arg.get_action().takes_values() {
-            let prefix = &current[..key.len() + usize::from(key.starts_with("--"))];
+            let has_equals = current[key.len()..].starts_with('=');
+            let prefix = &current[..key.len() + usize::from(has_equals)];
             return values(resource, arg, prefix, current);
         }
     }
-    if rest.is_empty()
+    if !current.starts_with('-')
+        && rest.is_empty()
         && let Some(arg) = command.get_positionals().next()
         && !arg.get_possible_values().is_empty()
     {
@@ -87,6 +86,19 @@ fn candidates(words: &[String]) -> Vec<String> {
         .collect()
 }
 
+fn option_names(command: &clap::Command) -> Vec<(String, &Arg)> {
+    let mut options = Vec::new();
+    for arg in command.get_arguments() {
+        if let Some(short) = arg.get_short() {
+            options.push((format!("-{short}"), arg));
+        }
+        if let Some(long) = arg.get_long() {
+            options.push((format!("--{long}"), arg));
+        }
+    }
+    options
+}
+
 fn matches_option(word: &str, key: &str) -> bool {
     word.strip_prefix(key).is_some_and(|suffix| {
         suffix.is_empty() || !key.starts_with("--") || suffix.starts_with('=')
@@ -95,18 +107,17 @@ fn matches_option(word: &str, key: &str) -> bool {
 
 fn values(resource: &str, arg: &Arg, prefix: &str, current: &str) -> Vec<String> {
     let possible = arg.get_possible_values();
-    let values: Vec<_> = match arg.get_id().as_str() {
-        "format" => Format::value_variants().iter().map(|f| f.name()).collect(),
-        "channel" => Channel::value_variants().iter().map(|c| c.name()).collect(),
-        "fields" => match resource {
+    let fields = arg.get_id() == "fields";
+    let values: Vec<_> = if fields {
+        match resource {
             "client" => CLIENT_FIELDS.iter().map(|f| f.0).collect(),
             "project" => PROJECT_FIELDS.iter().map(|f| f.0).collect(),
             "time-entry" => entry_field_names().collect(),
             _ => vec![],
-        },
-        _ => possible.iter().map(|value| value.get_name()).collect(),
+        }
+    } else {
+        possible.iter().map(|value| value.get_name()).collect()
     };
-    let fields = arg.get_id() == "fields";
     let prefix = if fields {
         current
             .rfind(',')

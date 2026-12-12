@@ -7,7 +7,7 @@ use crate::config::templates::{SavedSummary, validate_name};
 use crate::model;
 
 use super::lists::{Field, select};
-use super::options::{ListArgs, SummaryArgs, unsigned_integer};
+use super::options::{ListArgs, OutputArgs, SummaryArgs};
 use super::output::{clipboard, delimited, spreadsheet_text, terminal_text};
 use super::templates::{Period, settings, validate_output};
 use super::{App, Format, json, usage};
@@ -181,19 +181,10 @@ impl App<'_> {
         Ok(())
     }
 
-    pub(super) fn time_entries(&mut self, days: &[String], list: ListArgs) -> Result<()> {
-        let (format, watch) = list.output.resolve(self)?;
-        let [start, end] = days else {
-            return Err(usage("time-entry list requires start and end day"));
-        };
+    pub(super) fn time_entries(&mut self, start: i8, end: i8, list: ListArgs) -> Result<()> {
+        let OutputArgs { format, watch } = list.output;
+        self.validate_watch(watch, format)?;
         let fields = select("time-entry", ENTRY_FIELDS, list.fields.as_deref())?;
-        let parse_day = |value| {
-            unsigned_integer(value).ok_or_else(|| usage("start and end day must be valid integers"))
-        };
-        let (start, end) = (parse_day(start)?, parse_day(end)?);
-        if !(1..=31).contains(&start) || !(1..=31).contains(&end) {
-            return Err(usage("start and end day must be valid dates"));
-        }
         if start > end {
             return Err(usage("start day must not be after end day"));
         }
@@ -202,7 +193,7 @@ impl App<'_> {
         let now = self.now.timestamp();
         let today = timezone.to_datetime(now).date();
         let date = |day| {
-            Date::new(today.year(), today.month(), day as i8)
+            Date::new(today.year(), today.month(), day)
                 .map_err(|_| usage("start and end day must be valid dates"))
         };
         let mut entries = self

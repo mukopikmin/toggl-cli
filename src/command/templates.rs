@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 
 use anyhow::{Result, anyhow, bail};
+use clap::ValueEnum;
 use jiff::civil::Date;
 
 use crate::config::templates::{SavedSummary, Templates, validate_name};
@@ -13,18 +14,19 @@ pub fn settings(mut saved: SavedSummary, options: SummarySettings) -> Result<Sav
         saved.days = Some(days);
         saved.start_date.clear();
         saved.end_date.clear();
-    } else if let [start, end] = options.dates.as_slice() {
-        parse_date(start)?;
-        parse_date(end)?;
+    } else if let (Some(start), Some(end)) = (options.start_date, options.end_date) {
+        parse_date(&start)?;
+        parse_date(&end)?;
         saved.days = None;
-        saved.start_date = start.clone();
-        saved.end_date = end.clone();
-    } else if !options.dates.is_empty() {
-        return Err(usage("summary requires start and end date or --days"));
+        saved.start_date = start;
+        saved.end_date = end;
     }
     if let Some(format) = options.format {
-        Format::parse(&format)?;
-        saved.format = format;
+        saved.format = format
+            .to_possible_value()
+            .expect("all formats are visible")
+            .get_name()
+            .into();
     }
     if saved.format.is_empty() {
         saved.format = "table".into();
@@ -79,7 +81,7 @@ pub fn validate_output(saved: &SavedSummary) -> Result<Format> {
     let format = if saved.format.is_empty() {
         Format::default()
     } else {
-        Format::parse(&saved.format)?
+        Format::from_str(&saved.format, false).map_err(usage)?
     };
     if saved.format == "table" && (saved.no_project || saved.no_date) {
         return Err(usage(

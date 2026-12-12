@@ -29,8 +29,9 @@ To view a summary for the last seven days, including today, run:
 toggl summary --days 7 --format table
 ```
 
-Run `toggl --help` for commands and options, or `toggl update` to update a
-release binary.
+Run `toggl --help` to list commands. Add `--help` to a command to see its
+arguments, options, and accepted values, such as `toggl summary --help` or
+`toggl project list --help`. Run `toggl update` to update a release binary.
 
 ## Development
 

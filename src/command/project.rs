@@ -10,7 +10,7 @@ use crossterm::{
 use crate::model::{Project, sorted_projects};
 
 use super::lists::{PROJECT_FIELDS, select};
-use super::options::ProjectCommand;
+use super::options::{OutputArgs, ProjectCommand};
 use super::{App, terminal_text};
 
 impl App<'_> {
@@ -20,7 +20,8 @@ impl App<'_> {
             include_hidden,
         } = command
         {
-            let (format, watch) = list.output.resolve(self)?;
+            let OutputArgs { format, watch } = list.output;
+            self.validate_watch(watch, format)?;
             let fields = select("project", PROJECT_FIELDS, list.fields.as_deref())?;
             let projects = self.client.projects(&self.load_config()?.config)?;
             let projects = sorted_projects(projects, include_hidden);
