@@ -14,7 +14,9 @@ Add `$HOME/.local/bin` to your `PATH` if needed. On Windows x64, download the
 archive from [GitHub Releases](https://github.com/mukopikmin/toggl-cli/releases).
 
 The installer also sets up completion for Bash, Zsh, and Fish. Run
-`toggl completion <shell>` to print a completion script.
+`toggl completion <shell>` to print a completion script. Completion includes template
+subcommands and summary options. When completing a comma-separated `--fields`
+list, the shell suggests only fields you have not selected yet.
 
 ## Quick start
 

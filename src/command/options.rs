@@ -1,8 +1,150 @@
 use anyhow::Result;
+use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
 
 use super::usage;
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Parser)]
+#[command(
+    name = "toggl",
+    no_binary_name = true,
+    disable_help_flag = true,
+    disable_help_subcommand = true,
+    args_override_self = true
+)]
+pub(super) enum Cli {
+    Init,
+    Config(OutputArgs),
+    #[command(subcommand)]
+    Client(ClientCommand),
+    #[command(subcommand)]
+    Project(ProjectCommand),
+    #[command(subcommand)]
+    TimeEntry(TimeEntryCommand),
+    #[command(subcommand)]
+    Template(TemplateCommand),
+    Summary(SummaryArgs),
+    Update {
+        #[arg(long)]
+        channel: Option<String>,
+    },
+    Completion {
+        shell: Shell,
+    },
+}
+
+#[derive(Subcommand)]
+pub(super) enum ClientCommand {
+    List(ListArgs),
+}
+
+#[derive(Subcommand)]
+pub(super) enum ProjectCommand {
+    List {
+        #[command(flatten)]
+        list: ListArgs,
+        #[arg(long)]
+        include_hidden: bool,
+    },
+    Reorder,
+    Sync,
+}
+
+#[derive(Subcommand)]
+pub(super) enum TimeEntryCommand {
+    List {
+        days: Vec<String>,
+        #[command(flatten)]
+        list: ListArgs,
+    },
+}
+
+#[derive(Subcommand)]
+pub(super) enum TemplateCommand {
+    Add {
+        name: String,
+        #[command(flatten)]
+        settings: SummarySettings,
+        #[arg(long)]
+        force: bool,
+    },
+    List,
+    Show {
+        name: String,
+    },
+    Delete {
+        name: String,
+    },
+}
+
+#[derive(Args)]
+pub(super) struct OutputArgs {
+    // Validate format and channel after parsing so the last occurrence wins
+    // even if an earlier value was invalid.
+    #[arg(short, long, default_value = "table")]
+    format: String,
+    #[arg(long)]
+    watch: bool,
+}
+
+impl OutputArgs {
+    pub fn resolve(&self, app: &super::App<'_>) -> Result<(Format, bool)> {
+        let format = Format::parse(&self.format)?;
+        app.validate_watch(self.watch, format)?;
+        Ok((format, self.watch))
+    }
+}
+
+#[derive(Args)]
+pub(super) struct ListArgs {
+    #[command(flatten)]
+    pub output: OutputArgs,
+    #[arg(long)]
+    pub fields: Option<String>,
+}
+
+#[derive(Args)]
+pub(super) struct SummaryArgs {
+    #[command(flatten)]
+    pub settings: SummarySettings,
+    #[arg(long)]
+    pub template: Option<String>,
+    #[arg(long, conflicts_with_all = ["days", "dates"])]
+    pub month: Option<String>,
+    #[arg(long)]
+    pub daily_total: bool,
+    #[arg(long)]
+    pub watch: bool,
+}
+
+#[derive(Args)]
+pub(super) struct SummarySettings {
+    pub dates: Vec<String>,
+    #[arg(short, long, conflicts_with = "dates", value_parser = parse_days)]
+    pub days: Option<u64>,
+    #[arg(short, long)]
+    pub format: Option<String>,
+    #[arg(long, overrides_with = "no_project")]
+    pub project: bool,
+    #[arg(long)]
+    pub no_project: bool,
+    #[arg(long, overrides_with = "no_date")]
+    pub date: bool,
+    #[arg(long)]
+    pub no_date: bool,
+    #[arg(long, overrides_with = "no_clipboard")]
+    pub clipboard: bool,
+    #[arg(long)]
+    pub no_clipboard: bool,
+}
+
+#[derive(ValueEnum, Clone, Copy)]
+pub(super) enum Shell {
+    Bash,
+    Zsh,
+    Fish,
+}
+
+#[derive(ValueEnum, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Format {
     Csv,
     Tsv,
@@ -13,13 +155,7 @@ pub enum Format {
 
 impl Format {
     pub fn parse(value: &str) -> Result<Self> {
-        match value {
-            "csv" => Ok(Self::Csv),
-            "tsv" => Ok(Self::Tsv),
-            "json" => Ok(Self::Json),
-            "table" => Ok(Self::Table),
-            _ => Err(usage("format must be csv, tsv, json, or table")),
-        }
+        Self::from_str(value, false).map_err(|_| usage("format must be csv, tsv, json, or table"))
     }
 
     pub fn name(self) -> &'static str {
@@ -32,126 +168,10 @@ impl Format {
     }
 }
 
-pub const SUMMARY_OPTIONS: &[&str] = &[
-    "format",
-    "days",
-    "no-project",
-    "project",
-    "no-date",
-    "date",
-    "clipboard",
-    "no-clipboard",
-];
-
-#[derive(Default)]
-pub struct Options<'a> {
-    pub format: Option<Format>,
-    pub channel: Option<&'a str>,
-    pub days: Option<u64>,
-    pub month: Option<&'a str>,
-    pub template: Option<&'a str>,
-    pub fields: Option<&'a str>,
-    pub no_project: Option<bool>,
-    pub no_date: Option<bool>,
-    pub clipboard: Option<bool>,
-    pub daily_total: bool,
-    pub include_hidden: bool,
-    pub watch: bool,
-    pub force: bool,
-    pub positional: Vec<&'a str>,
-}
-
-pub fn parse<'a>(args: &'a [String], allowed: &[&str]) -> Result<Options<'a>> {
-    let mut options = Options::default();
-    let mut format = None;
-    let mut args = args.iter().map(String::as_str);
-    while let Some(arg) = args.next() {
-        if arg == "--" {
-            options.positional.extend(args);
-            break;
-        }
-        if !arg.starts_with('-') {
-            options.positional.push(arg);
-            continue;
-        }
-        let (key, inline) = if arg.starts_with("--") {
-            arg.split_once('=')
-                .map_or((arg, None), |(key, value)| (key, Some(value)))
-        } else if matches!(arg.as_bytes().get(1), Some(b'f' | b'd')) && arg.len() > 2 {
-            (&arg[..2], Some(&arg[2..]))
-        } else {
-            (arg, None)
-        };
-        let name = match key {
-            "-f" => "format",
-            "-d" => "days",
-            _ => key.strip_prefix("--").unwrap_or(key),
-        };
-        let known = matches!(
-            name,
-            "format"
-                | "channel"
-                | "days"
-                | "month"
-                | "template"
-                | "fields"
-                | "no-project"
-                | "project"
-                | "no-date"
-                | "date"
-                | "clipboard"
-                | "no-clipboard"
-                | "daily-total"
-                | "include-hidden"
-                | "watch"
-                | "force"
-        );
-        if !allowed.contains(&name) {
-            return Err(usage(format!(
-                "unknown option: {}",
-                if known { key } else { arg }
-            )));
-        }
-        let mut take = || {
-            if let Some(value) = inline {
-                return Ok(value);
-            }
-            match args.next() {
-                Some(value) if value.len() > 1 && value.starts_with('-') => Err(usage(format!(
-                    "option {key} requires a value; use a long option with = for values starting with a dash"
-                ))),
-                Some(value) => Ok(value),
-                None => Err(usage(format!("option {key} requires a value"))),
-            }
-        };
-        match name {
-            "format" => format = Some(take()?),
-            "channel" => options.channel = Some(take()?),
-            "month" => options.month = Some(take()?),
-            "template" => options.template = Some(take()?),
-            "fields" => options.fields = Some(take()?),
-            "days" => {
-                options.days = Some(
-                    unsigned_integer(take()?)
-                        .filter(|value| *value > 0)
-                        .ok_or_else(|| usage("days must be a positive integer"))?,
-                );
-            }
-            _ if inline.is_some() => {
-                return Err(usage(format!("Option '{key}' does not take an argument")));
-            }
-            "no-project" | "project" => options.no_project = Some(name == "no-project"),
-            "no-date" | "date" => options.no_date = Some(name == "no-date"),
-            "clipboard" | "no-clipboard" => options.clipboard = Some(name == "clipboard"),
-            "daily-total" => options.daily_total = true,
-            "include-hidden" => options.include_hidden = true,
-            "watch" => options.watch = true,
-            "force" => options.force = true,
-            _ => unreachable!("unknown option has been rejected"),
-        }
-    }
-    options.format = format.map(Format::parse).transpose()?;
-    Ok(options)
+fn parse_days(value: &str) -> Result<u64, &'static str> {
+    unsigned_integer(value)
+        .filter(|n| *n > 0)
+        .ok_or("days must be a positive integer")
 }
 
 pub fn unsigned_integer(value: &str) -> Option<u64> {
@@ -162,4 +182,70 @@ pub fn unsigned_integer(value: &str) -> Option<u64> {
         .parse()
         .ok()
         .filter(|value| *value <= 9_007_199_254_740_991)
+}
+
+pub(super) fn option_names(command: &clap::Command) -> Vec<(String, &clap::Arg)> {
+    let mut options = Vec::new();
+    for arg in command.get_arguments() {
+        if let Some(short) = arg.get_short() {
+            options.push((format!("-{short}"), arg));
+        }
+        if let Some(long) = arg.get_long() {
+            options.push((format!("--{long}"), arg));
+        }
+    }
+    options
+}
+
+pub(super) fn find_option<'a>(command: &'a clap::Command, key: &str) -> Option<&'a clap::Arg> {
+    option_names(command)
+        .into_iter()
+        .find(|(name, _)| name == key)
+        .map(|(_, arg)| arg)
+        .or_else(|| {
+            command
+                .get_subcommands()
+                .find_map(|sub| find_option(sub, key))
+        })
+}
+
+impl Cli {
+    pub fn parse_args(args: &[String]) -> Result<Self> {
+        let command =
+            Self::try_parse_from(args).map_err(|err| super::diagnostics::parse_error(args, err))?;
+        // clap permits a separator after commands without arguments, and
+        // accepts '=' on short options. Keep the existing CLI grammar.
+        match command {
+            Self::Init if args.len() > 1 => return Err(usage("init does not accept arguments")),
+            Self::Project(ProjectCommand::Sync | ProjectCommand::Reorder)
+            | Self::Template(TemplateCommand::List)
+                if args.len() > 2 =>
+            {
+                return Err(usage(format!(
+                    "{} {} does not accept arguments",
+                    args[0], args[1]
+                )));
+            }
+            Self::Completion { .. } if args.len() != 2 => {
+                return Err(usage(super::diagnostics::SHELL_USAGE));
+            }
+            _ => {}
+        }
+        for (index, arg) in args.iter().enumerate().take_while(|(_, arg)| *arg != "--") {
+            if arg == "-"
+                && index > 0
+                && !find_option(&Self::command(), &args[index - 1])
+                    .is_some_and(|arg| arg.get_action().takes_values())
+            {
+                return Err(usage("unknown option: -"));
+            }
+            if arg.starts_with("-f=") {
+                return Err(usage("format must be csv, tsv, json, or table"));
+            }
+            if arg.starts_with("-d=") {
+                return Err(usage("days must be a positive integer"));
+            }
+        }
+        Ok(command)
+    }
 }

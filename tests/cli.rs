@@ -671,3 +671,149 @@ fn field_selection_escaping_and_completion() {
             .contains("2026-05-01T03:30:00.1+04:00")
     );
 }
+
+#[test]
+fn completion_follows_the_command_tree() {
+    let home = tempfile::tempdir().unwrap();
+    let api = Api::default();
+    let complete = |words: &[&str]| {
+        let args = [&["__complete"][..], words].concat();
+        let (result, output) = invoke(home.path(), &api, NOW, "", &args);
+        result.unwrap();
+        output
+    };
+    assert_eq!(complete(&["tem"]), "template\n");
+    assert_eq!(complete(&["template", ""]), "add\nlist\nshow\ndelete\n");
+    assert_eq!(
+        complete(&["template", "add", "focus", "--f"]),
+        "--format\n--force\n"
+    );
+    assert_eq!(complete(&["template", "list", ""]), "");
+    let summary = complete(&["summary", "--"]);
+    for flag in [
+        "--template",
+        "--daily-total",
+        "--date",
+        "--project",
+        "--no-clipboard",
+    ] {
+        assert!(summary.lines().any(|candidate| candidate == flag), "{flag}");
+    }
+    assert!(!summary.contains("--force"));
+    assert_eq!(
+        complete(&["summary", "--template", "my-report", "--dai"]),
+        "--daily-total\n"
+    );
+    assert_eq!(complete(&["summary", "-fj"]), "-fjson\n");
+    assert_eq!(complete(&["update", "--channel=n"]), "--channel=nightly\n");
+    assert_eq!(complete(&["completion", "z"]), "zsh\n");
+    assert_eq!(
+        complete(&["client", "list", "--fields", "name,"]),
+        "name,id\n"
+    );
+    assert_eq!(
+        complete(&["project", "list", "--fields=id,dis"]),
+        "--fields=id,displayName\n--fields=id,displayOrder\n"
+    );
+    assert_eq!(complete(&["summary", "--", ""]), "");
+}
+
+#[test]
+fn repeated_options_and_template_overrides_use_the_last_value() {
+    let home = setup(SETTINGS);
+    let api = Api::default();
+    let run = |args: &[&str]| {
+        let (result, output) = invoke(home.path(), &api, NOW, "", args);
+        result.unwrap();
+        output
+    };
+    run(&[
+        "template",
+        "add",
+        "focus",
+        "-d2",
+        "--no-date",
+        "--no-project",
+        "-fcsv",
+        "--clipboard",
+    ]);
+    let actual = run(&[
+        "summary",
+        "--template=focus",
+        "--date",
+        "--no-date",
+        "--date",
+        "--project",
+        "--no-clipboard",
+        "-fjson",
+        "--format",
+        "tsv",
+        "-d2",
+        "-d1",
+    ]);
+    assert_eq!(actual, run(&["summary", "-d1", "-ftsv"]));
+}
+
+#[test]
+fn parser_preserves_usage_messages_and_option_boundaries() {
+    let home = setup(SETTINGS);
+    let api = Api::default();
+    for (args, message) in [
+        (
+            &["project"][..],
+            "project requires a subcommand: list, reorder, or sync",
+        ),
+        (
+            &["template", "missing"],
+            "unknown template subcommand: missing",
+        ),
+        (
+            &["project", "sync", "--"],
+            "project sync does not accept arguments",
+        ),
+        (&["summary", "-d=7"], "days must be a positive integer"),
+        (
+            &["config", "-f=json"],
+            "format must be csv, tsv, json, or table",
+        ),
+        (&["config", "-f"], "option -f requires a value"),
+        (
+            &["summary", "--days", "-1"],
+            "option --days requires a value; use a long option with = for values starting with a dash",
+        ),
+        (
+            &["summary", "--days", "1", "--month=202605"],
+            "summary accepts only one of start and end date, --days, or --month",
+        ),
+        (&["summary", "--help"], "unknown option: --help"),
+        (&["summary", "--date", "-"], "unknown option: -"),
+        (&["config", "--fields=id"], "unknown option: --fields"),
+        (
+            &["client", "list", "--separator=:"],
+            "unknown option: --separator=:",
+        ),
+        (
+            &["config", "--watch=true"],
+            "Option '--watch' does not take an argument",
+        ),
+        (
+            &["completion", "--", "bash"],
+            "completion requires exactly one shell: bash, zsh, or fish",
+        ),
+    ] {
+        let (result, output) = invoke(home.path(), &api, NOW, "", args);
+        let error = result.unwrap_err();
+        assert!(error.is::<UsageError>(), "{args:?}");
+        assert_eq!(error.to_string(), message, "{args:?}");
+        assert!(output.is_empty());
+    }
+    let (result, output) = invoke(
+        home.path(),
+        &api,
+        NOW,
+        "",
+        &["config", "-fxml", "--format=json"],
+    );
+    result.unwrap();
+    assert!(output.contains("WORKSPACE"));
+}

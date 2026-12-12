@@ -4,13 +4,14 @@ use std::process::Command;
 use std::sync::LazyLock;
 
 use anyhow::{Result, anyhow, bail};
+use clap::ValueEnum;
 use flate2::read::GzDecoder;
 use jiff::Timestamp;
 use regex::Regex;
 use serde::{Deserialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 
-use super::{App, parse, require_empty, usage};
+use super::{App, usage};
 
 const REPOSITORY: &str = "https://github.com/mukopikmin/toggl-cli";
 const API: &str = "https://api.github.com/repos/mukopikmin/toggl-cli";
@@ -20,14 +21,14 @@ static NIGHTLY: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^nightly-([0-9]{8})-[0-9a-fA-F]{7,40}$").unwrap());
 static COMMIT_SHA: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[0-9a-fA-F]{7,40}$").unwrap());
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Channel {
+#[derive(ValueEnum, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Channel {
     Stable,
     Nightly,
 }
 
 impl Channel {
-    fn name(self) -> &'static str {
+    pub(super) fn name(self) -> &'static str {
         match self {
             Self::Stable => "stable",
             Self::Nightly => "nightly",
@@ -167,16 +168,10 @@ impl ReleaseSource<'_> {
 }
 
 impl App<'_> {
-    pub(super) fn update(&mut self, args: &[String]) -> Result<()> {
-        let options = parse(args, &["channel"])?;
-        require_empty(
-            &options.positional,
-            "update does not accept positional arguments",
-        )?;
-        let channel = match options.channel {
-            Some("stable") => Channel::Stable,
-            Some("nightly") => Channel::Nightly,
-            Some(_) => return Err(usage("channel must be stable or nightly")),
+    pub(super) fn update(&mut self, channel: Option<&str>) -> Result<()> {
+        let channel = match channel {
+            Some(value) => Channel::from_str(value, false)
+                .map_err(|_| usage("channel must be stable or nightly"))?,
             None if self.version == "nightly" || NIGHTLY.is_match(self.version) => Channel::Nightly,
             None => Channel::Stable,
         };

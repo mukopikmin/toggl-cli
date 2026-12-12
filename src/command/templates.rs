@@ -5,41 +5,39 @@ use jiff::civil::Date;
 
 use crate::config::templates::{SavedSummary, Templates, validate_name};
 
-use super::options::{Options, SUMMARY_OPTIONS};
-use super::{App, Format, parse, require_empty, usage};
+use super::options::{SummarySettings, TemplateCommand};
+use super::{App, Format, usage};
 
-pub fn settings(
-    mut saved: SavedSummary,
-    options: &Options<'_>,
-    dates: &[&str],
-) -> Result<SavedSummary> {
-    if options.days.is_some() && !dates.is_empty() {
-        return Err(usage(
-            "summary accepts either start and end date or --days, not both",
-        ));
-    }
+pub fn settings(mut saved: SavedSummary, options: SummarySettings) -> Result<SavedSummary> {
     if let Some(days) = options.days {
         saved.days = Some(days);
         saved.start_date.clear();
         saved.end_date.clear();
-    } else if let [start, end] = dates {
+    } else if let [start, end] = options.dates.as_slice() {
         parse_date(start)?;
         parse_date(end)?;
         saved.days = None;
-        saved.start_date = (*start).into();
-        saved.end_date = (*end).into();
-    } else if !dates.is_empty() {
+        saved.start_date = start.clone();
+        saved.end_date = end.clone();
+    } else if !options.dates.is_empty() {
         return Err(usage("summary requires start and end date or --days"));
     }
     if let Some(format) = options.format {
-        saved.format = format.name().into();
+        Format::parse(&format)?;
+        saved.format = format;
     }
     if saved.format.is_empty() {
         saved.format = "table".into();
     }
-    saved.no_project = options.no_project.unwrap_or(saved.no_project);
-    saved.no_date = options.no_date.unwrap_or(saved.no_date);
-    saved.clipboard = options.clipboard.unwrap_or(saved.clipboard);
+    if options.no_project || options.project {
+        saved.no_project = options.no_project;
+    }
+    if options.no_date || options.date {
+        saved.no_date = options.no_date;
+    }
+    if options.clipboard || options.no_clipboard {
+        saved.clipboard = options.clipboard;
+    }
     Ok(saved)
 }
 
@@ -118,61 +116,50 @@ impl App<'_> {
         Ok(templates)
     }
 
-    pub(super) fn template(&mut self, args: &[String]) -> Result<()> {
-        let Some((verb, args)) = args.split_first() else {
-            return Err(usage(
-                "template requires a subcommand: add, list, show, or delete",
-            ));
-        };
-        match verb.as_str() {
-            "list" => {
-                require_empty(args, "template list does not accept arguments")?;
+    pub(super) fn template(&mut self, command: TemplateCommand) -> Result<()> {
+        match command {
+            TemplateCommand::List => {
                 for name in self.load_templates()?.entries.keys() {
                     self.emit(name)?;
                 }
             }
-            "add" => {
-                let options = parse(args, &[SUMMARY_OPTIONS, &["force"]].concat())?;
-                let Some((name, dates)) = options.positional.split_first() else {
-                    return Err(usage("template add requires a name"));
-                };
-                let saved = settings(SavedSummary::default(), &options, dates)?;
+            TemplateCommand::Add {
+                name,
+                settings: options,
+                force,
+            } => {
+                let saved = settings(SavedSummary::default(), options)?;
                 validate_output(&saved)?;
                 Period::from_saved(&saved)?;
-                validate_name(name).map_err(|error| usage(error.to_string()))?;
+                validate_name(&name).map_err(|error| usage(error.to_string()))?;
                 let mut templates = self.load_templates()?;
-                if templates.entries.contains_key(*name) && !options.force {
+                if templates.entries.contains_key(&name) && !force {
                     bail!(
                         "template {name:?} already exists; use template add --force to replace it"
                     );
                 }
-                templates.entries.insert((*name).into(), saved);
+                templates.entries.insert(name.clone(), saved);
                 templates.save()?;
                 self.emit(&format!("Added template {name:?}"))?;
             }
-            "show" | "delete" => {
-                let options = parse(args, &[])?;
-                let [name] = options.positional.as_slice() else {
-                    return Err(usage(format!("template {verb} requires a name")));
-                };
+            TemplateCommand::Show { ref name } | TemplateCommand::Delete { ref name } => {
                 validate_name(name).map_err(|error| usage(error.to_string()))?;
                 let mut templates = self.load_templates()?;
-                if verb == "show" {
+                if matches!(command, TemplateCommand::Show { .. }) {
                     let entry = templates
                         .entries
-                        .get_key_value(*name)
+                        .get_key_value(name)
                         .ok_or_else(|| anyhow!("unknown template: {name}"))?;
                     self.output
                         .write_all(Templates::encode([entry]).as_bytes())?;
                 } else {
-                    if templates.entries.remove(*name).is_none() {
+                    if templates.entries.remove(name).is_none() {
                         bail!("unknown template: {name}");
                     }
                     templates.save()?;
                     self.emit(&format!("Deleted template {name:?}"))?;
                 }
             }
-            _ => return Err(usage(format!("unknown template subcommand: {verb}"))),
         }
         Ok(())
     }

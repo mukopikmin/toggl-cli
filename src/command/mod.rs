@@ -9,6 +9,7 @@ use serde::Serialize;
 use crate::{config, toggl::ClientApi};
 
 mod completion;
+mod diagnostics;
 mod lists;
 mod options;
 mod output;
@@ -17,7 +18,7 @@ mod reports;
 mod templates;
 mod update;
 
-use options::{Format, parse};
+use options::{Cli, ClientCommand, Format, ListArgs, OutputArgs, TimeEntryCommand};
 use output::{delimited, json, spreadsheet_text, terminal_text};
 
 pub const HELP: &str = r#"Usage:
@@ -97,32 +98,32 @@ pub struct App<'a> {
 
 impl App<'_> {
     pub fn run(&mut self, args: &[String]) -> Result<()> {
-        let Some((command, args)) = args.split_first() else {
-            writeln!(self.output, "{HELP}")?;
-            return Ok(());
-        };
-        match command.as_str() {
-            "completion" => self.completion(args),
-            "__complete" => self.complete(args),
-            "template" => self.template(args),
-            "-h" | "--help" => {
-                require_empty(args, "--help does not accept arguments")?;
-                writeln!(self.output, "{HELP}")?;
-                Ok(())
+        match args.split_first() {
+            None => return self.emit(HELP),
+            Some((flag, rest)) if matches!(flag.as_str(), "-h" | "--help" | "--version") => {
+                let version = flag == "--version";
+                if !rest.is_empty() {
+                    return Err(usage(if version {
+                        "--version does not accept arguments"
+                    } else {
+                        "--help does not accept arguments"
+                    }));
+                }
+                return self.emit(if version { self.version } else { HELP });
             }
-            "--version" => {
-                require_empty(args, "--version does not accept arguments")?;
-                writeln!(self.output, "{}", self.version)?;
-                Ok(())
-            }
-            "init" => self.init(args),
-            "config" => self.show_config(args),
-            "project" => self.project(args),
-            "client" => self.client_list(subcommand("client", args, "list")?),
-            "time-entry" => self.time_entries(subcommand("time-entry", args, "list")?),
-            "summary" => self.summary(args),
-            "update" => self.update(args),
-            _ => Err(usage(format!("unknown command: {command}"))),
+            Some((command, words)) if command == "__complete" => return self.complete(words),
+            _ => {}
+        }
+        match Cli::parse_args(args)? {
+            Cli::Completion { shell } => self.completion(shell),
+            Cli::Template(command) => self.template(command),
+            Cli::Init => self.init(),
+            Cli::Config(options) => self.show_config(options),
+            Cli::Project(command) => self.project(command),
+            Cli::Client(ClientCommand::List(list)) => self.client_list(list),
+            Cli::TimeEntry(TimeEntryCommand::List { days, list }) => self.time_entries(&days, list),
+            Cli::Summary(options) => self.summary(options),
+            Cli::Update { channel } => self.update(channel.as_deref()),
         }
     }
 
@@ -135,14 +136,8 @@ impl App<'_> {
         Ok(())
     }
 
-    fn show_config(&mut self, args: &[String]) -> Result<()> {
-        let options = parse(args, &["format", "watch"])?;
-        require_empty(
-            &options.positional,
-            "config does not accept positional arguments",
-        )?;
-        let format = options.format.unwrap_or_default();
-        self.validate_watch(options.watch, format)?;
+    fn show_config(&mut self, options: OutputArgs) -> Result<()> {
+        let (format, watch) = options.resolve(self)?;
         let config = self.load_config()?.config;
         if format == Format::Json {
             #[derive(Serialize)]
@@ -167,7 +162,7 @@ impl App<'_> {
                 &["Setting", "Value"],
                 &rows,
                 &[vec!["Key", "Val"]],
-                options.watch,
+                watch,
                 false,
                 false,
             )
@@ -187,8 +182,7 @@ impl App<'_> {
         }
     }
 
-    fn init(&mut self, args: &[String]) -> Result<()> {
-        require_empty(args, "init does not accept arguments")?;
+    fn init(&mut self) -> Result<()> {
         let path = config::path(self.home.as_deref())?;
         config::ensure_new(&path, "")?;
         let workspace = self.prompt("Workspace", "", false)?;
@@ -244,34 +238,10 @@ impl App<'_> {
         }
     }
 
-    fn client_list(&mut self, args: &[String]) -> Result<()> {
-        let options = parse(args, &["format", "watch", "fields"])?;
-        require_empty(
-            &options.positional,
-            "client list does not accept positional arguments",
-        )?;
-        let format = options.format.unwrap_or_default();
-        self.validate_watch(options.watch, format)?;
-        let fields = lists::select("client", lists::CLIENT_FIELDS, options.fields)?;
+    fn client_list(&mut self, list: ListArgs) -> Result<()> {
+        let (format, watch) = list.output.resolve(self)?;
+        let fields = lists::select("client", lists::CLIENT_FIELDS, list.fields.as_deref())?;
         let clients = self.client.clients(&self.load_config()?.config)?;
-        self.write_list(&clients, &fields, format, options.watch, false)
-    }
-}
-
-fn require_empty<T>(args: &[T], message: &str) -> Result<()> {
-    if args.is_empty() {
-        Ok(())
-    } else {
-        Err(usage(message))
-    }
-}
-
-fn subcommand<'a>(command: &str, args: &'a [String], expected: &str) -> Result<&'a [String]> {
-    match args.split_first() {
-        None => Err(usage(format!(
-            "{command} requires a subcommand: {expected}"
-        ))),
-        Some((verb, rest)) if verb == expected => Ok(rest),
-        Some((verb, _)) => Err(usage(format!("unknown {command} subcommand: {verb}"))),
+        self.write_list(&clients, &fields, format, watch, false)
     }
 }
