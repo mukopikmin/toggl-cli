@@ -3105,7 +3105,7 @@ SOFTWARE.
 - [serde 1.0.229](https://crates.io/crates/serde/1.0.229)
 - [serde_core 1.0.229](https://crates.io/crates/serde_core/1.0.229)
 - [serde_derive 1.0.229](https://crates.io/crates/serde_derive/1.0.229)
-- [serde_json 1.0.154](https://crates.io/crates/serde_json/1.0.154)
+- [serde_json 1.0.157](https://crates.io/crates/serde_json/1.0.157)
 - [syn 2.0.119](https://crates.io/crates/syn/2.0.119)
 - [syn 3.0.10](https://crates.io/crates/syn/3.0.10)
 - [typed-path 0.13.0](https://crates.io/crates/typed-path/0.13.0)
