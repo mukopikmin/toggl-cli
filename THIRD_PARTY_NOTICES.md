@@ -1975,6 +1975,39 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
+- [heck 0.5.0](https://crates.io/crates/heck/0.5.0)
+
+````text
+Copyright (c) 2015 The Rust Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+````
+
+## MIT License
+
 - [schannel 0.1.30](https://crates.io/crates/schannel/0.1.30)
 
 ````text
@@ -2739,6 +2772,11 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
+- [anstyle 1.0.15](https://crates.io/crates/anstyle/1.0.15)
+- [clap 4.6.10](https://crates.io/crates/clap/4.6.10)
+- [clap_builder 4.6.10](https://crates.io/crates/clap_builder/4.6.10)
+- [clap_derive 4.6.9](https://crates.io/crates/clap_derive/4.6.9)
+- [clap_lex 1.1.2](https://crates.io/crates/clap_lex/1.1.2)
 - [toml_datetime 1.1.3+spec-1.1.0](https://crates.io/crates/toml_datetime/1.1.3+spec-1.1.0)
 - [toml_edit 0.25.21+spec-1.1.0](https://crates.io/crates/toml_edit/0.25.21+spec-1.1.0)
 - [toml_parser 1.1.7+spec-1.1.0](https://crates.io/crates/toml_parser/1.1.7+spec-1.1.0)
@@ -3105,7 +3143,7 @@ SOFTWARE.
 - [serde 1.0.229](https://crates.io/crates/serde/1.0.229)
 - [serde_core 1.0.229](https://crates.io/crates/serde_core/1.0.229)
 - [serde_derive 1.0.229](https://crates.io/crates/serde_derive/1.0.229)
-- [serde_json 1.0.154](https://crates.io/crates/serde_json/1.0.154)
+- [serde_json 1.0.157](https://crates.io/crates/serde_json/1.0.157)
 - [syn 2.0.119](https://crates.io/crates/syn/2.0.119)
 - [syn 3.0.10](https://crates.io/crates/syn/3.0.10)
 - [typed-path 0.13.0](https://crates.io/crates/typed-path/0.13.0)

@@ -10,45 +10,27 @@ use crossterm::{
 use crate::model::{Project, sorted_projects};
 
 use super::lists::{PROJECT_FIELDS, select};
-use super::{App, parse, require_empty, terminal_text, usage};
+use super::options::{OutputArgs, ProjectCommand};
+use super::{App, terminal_text};
 
 impl App<'_> {
-    pub(super) fn project(&mut self, args: &[String]) -> Result<()> {
-        let Some((verb, args)) = args.split_first() else {
-            return Err(usage(
-                "project requires a subcommand: list, reorder, or sync",
-            ));
-        };
-        let list = match verb.as_str() {
-            "list" => {
-                let options = parse(args, &["format", "watch", "fields", "include-hidden"])?;
-                require_empty(
-                    &options.positional,
-                    "project list does not accept positional arguments",
-                )?;
-                let format = options.format.unwrap_or_default();
-                self.validate_watch(options.watch, format)?;
-                let fields = select("project", PROJECT_FIELDS, options.fields)?;
-                Some((format, fields, options.watch, options.include_hidden))
-            }
-            "sync" => {
-                require_empty(args, "project sync does not accept arguments")?;
-                None
-            }
-            "reorder" => {
-                require_empty(args, "project reorder does not accept arguments")?;
-                None
-            }
-            _ => return Err(usage(format!("unknown project subcommand: {verb}"))),
-        };
-        let mut document = self.load_config()?;
-        let mut projects = self.client.projects(&document.config)?;
-        if let Some((format, fields, watch, include_hidden)) = list {
+    pub(super) fn project(&mut self, command: ProjectCommand) -> Result<()> {
+        if let ProjectCommand::List {
+            list,
+            include_hidden,
+        } = command
+        {
+            let OutputArgs { format, watch } = list.output;
+            self.validate_watch(watch, format)?;
+            let fields = select("project", PROJECT_FIELDS, list.fields.as_deref())?;
+            let projects = self.client.projects(&self.load_config()?.config)?;
             let projects = sorted_projects(projects, include_hidden);
             let truncate = matches!(fields[0].0, "name" | "alias" | "displayName");
             return self.write_list(&projects, &fields, format, watch, truncate);
         }
-        if verb == "sync" {
+        let mut document = self.load_config()?;
+        let mut projects = self.client.projects(&document.config)?;
+        if matches!(command, ProjectCommand::Sync) {
             projects.sort_by_key(|project| project.id);
             let mut missing = Vec::new();
             for project in &projects {

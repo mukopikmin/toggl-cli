@@ -14,7 +14,9 @@ Add `$HOME/.local/bin` to your `PATH` if needed. On Windows x64, download the
 archive from [GitHub Releases](https://github.com/mukopikmin/toggl-cli/releases).
 
 The installer also sets up completion for Bash, Zsh, and Fish. Run
-`toggl completion <shell>` to print a completion script.
+`toggl completion <shell>` to print a completion script. Completion includes template
+subcommands and summary options. When completing a comma-separated `--fields`
+list, the shell suggests only fields you have not selected yet.
 
 ## Quick start
 
@@ -27,8 +29,9 @@ To view a summary for the last seven days, including today, run:
 toggl summary --days 7 --format table
 ```
 
-Run `toggl --help` for commands and options, or `toggl update` to update a
-release binary.
+Run `toggl --help` to list commands. Add `--help` to a command to see its
+arguments, options, and accepted values, such as `toggl summary --help` or
+`toggl project list --help`. Run `toggl update` to update a release binary.
 
 ## Development
 
