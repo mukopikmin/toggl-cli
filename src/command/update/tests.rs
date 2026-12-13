@@ -90,11 +90,13 @@ fn tar_archive(binary: &[u8], path: &str) -> Vec<u8> {
 
 #[test]
 fn checksum_and_archive_format_validation() {
+    let checksum = b"BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD\n";
+    verify_checksum(b"abc", checksum).unwrap();
+    assert!(verify_checksum(b"abc", b"bad").is_err());
+    assert!(verify_checksum(b"other", checksum).is_err());
+
     let name = Channel::Stable.archive("1.0.0", "linux-x64");
     let data = tar_archive(b"binary", "toggl-cli-v1.0.0-linux-x64/toggl");
-    verify_checksum(&data, format!("{:X}\n", Sha256::digest(&data)).as_bytes()).unwrap();
-    assert!(verify_checksum(&data, b"bad").is_err());
-    assert!(verify_checksum(&data, format!("{:x}", Sha256::digest(b"other")).as_bytes()).is_err());
     assert_eq!(
         extract_binary(&data, &name, "linux-x64").unwrap(),
         b"binary"
@@ -122,7 +124,7 @@ fn install_replaces_existing_binary_only_after_checksum_and_version_verification
     let source_binary = b"#!/bin/sh\necho 1.0.0\n";
     let name = Channel::Stable.archive("1.0.0", "linux-x64");
     let data = tar_archive(source_binary, "toggl-cli-v1.0.0-linux-x64/toggl");
-    let checksum = format!("{:x}\n", Sha256::digest(&data));
+    let checksum = format!("{}\n", sha256_hex(&data));
     let (endpoint, task) = common::serve(4, move |request, socket| {
         let body = if request.lines().next().unwrap().contains(".sha256") {
             checksum.as_bytes()

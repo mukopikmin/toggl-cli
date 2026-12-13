@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::io::{Cursor, Read, Write};
 use std::path::Path;
 use std::process::Command;
@@ -227,12 +228,21 @@ impl App<'_> {
     }
 }
 
+fn sha256_hex(data: &[u8]) -> String {
+    let digest = Sha256::digest(data);
+    let mut hex = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        write!(hex, "{byte:02x}").expect("writing to a String cannot fail");
+    }
+    hex
+}
+
 fn verify_checksum(data: &[u8], checksum: &[u8]) -> Result<()> {
     let want = std::str::from_utf8(checksum).unwrap_or_default().trim();
     if want.len() != 64 || !want.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         bail!("Release checksum is not exactly one 64-digit hexadecimal SHA-256 value.");
     }
-    if !format!("{:x}", Sha256::digest(data)).eq_ignore_ascii_case(want) {
+    if !sha256_hex(data).eq_ignore_ascii_case(want) {
         bail!("Update checksum mismatch; the existing binary was not changed.");
     }
     Ok(())
