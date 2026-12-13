@@ -10,7 +10,7 @@ use crossterm::{
 use crate::model::{Project, sorted_projects};
 
 use super::lists::{PROJECT_FIELDS, select};
-use super::{App, parse, require_empty, terminal_text, usage};
+use super::{App, credentials, parse, require_empty, terminal_text, usage};
 
 impl App<'_> {
     pub(super) fn project(&mut self, args: &[String]) -> Result<()> {
@@ -42,7 +42,9 @@ impl App<'_> {
             _ => return Err(usage(format!("unknown project subcommand: {verb}"))),
         };
         let mut document = self.load_config()?;
-        let mut projects = self.client.projects(&document.config)?;
+        let mut projects = self
+            .client
+            .projects(credentials(&document.config), &document.config.projects)?;
         if let Some((format, fields, watch, include_hidden)) = list {
             let projects = sorted_projects(projects, include_hidden);
             let truncate = matches!(fields[0].0, "name" | "alias" | "displayName");

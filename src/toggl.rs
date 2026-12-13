@@ -1,11 +1,13 @@
+use std::collections::BTreeMap;
+
 use anyhow::{Context, Result, bail};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use jiff::civil::Date;
+use jiff::{civil::Date, tz::TimeZone};
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use serde::{Deserialize, de::DeserializeOwned};
 use ureq::http::Uri;
 
-use crate::config::Config;
+use crate::config::Project as ProjectSettings;
 use crate::model::{self, Client, Project, TimeEntry};
 
 const ENDPOINT: &str = "https://api.track.toggl.com/api/v9";
@@ -29,10 +31,26 @@ const PATH_SEGMENT: &AsciiSet = &CONTROLS
     .add(b',')
     .add(b';');
 
+#[derive(Clone, Copy)]
+pub struct Credentials<'a> {
+    pub workspace: &'a str,
+    pub token: &'a str,
+}
+
 pub trait ClientApi {
-    fn clients(&self, config: &Config) -> Result<Vec<Client>>;
-    fn projects(&self, config: &Config) -> Result<Vec<Project>>;
-    fn time_entries(&self, config: &Config, from: Date, to: Date) -> Result<Vec<TimeEntry>>;
+    fn clients(&self, credentials: Credentials<'_>) -> Result<Vec<Client>>;
+    fn projects(
+        &self,
+        credentials: Credentials<'_>,
+        project_settings: &BTreeMap<i64, ProjectSettings>,
+    ) -> Result<Vec<Project>>;
+    fn time_entries(
+        &self,
+        token: &str,
+        location: &TimeZone,
+        from: Date,
+        to: Date,
+    ) -> Result<Vec<TimeEntry>>;
 }
 
 pub struct HttpClient {
@@ -65,14 +83,14 @@ impl HttpClient {
         })
     }
 
-    fn workspace_url(&self, config: &Config, collection: &str) -> String {
-        let workspace = utf8_percent_encode(&config.workspace, PATH_SEGMENT);
+    fn workspace_url(&self, workspace: &str, collection: &str) -> String {
+        let workspace = utf8_percent_encode(workspace, PATH_SEGMENT);
         format!("{}/workspaces/{workspace}/{collection}", self.endpoint)
     }
 
     fn get<T: DeserializeOwned>(
         &self,
-        config: &Config,
+        token: &str,
         url: String,
         operation: &str,
     ) -> Result<Vec<T>> {
@@ -82,10 +100,7 @@ impl HttpClient {
             .header("Content-Type", "application/json")
             .header(
                 "Authorization",
-                format!(
-                    "Basic {}",
-                    STANDARD.encode(format!("{}:api_token", config.token))
-                ),
+                format!("Basic {}", STANDARD.encode(format!("{token}:api_token"))),
             )
             .call();
         match response {
@@ -131,10 +146,10 @@ struct EntryDto {
 }
 
 impl ClientApi for HttpClient {
-    fn clients(&self, config: &Config) -> Result<Vec<Client>> {
-        let url = self.workspace_url(config, "clients");
+    fn clients(&self, credentials: Credentials<'_>) -> Result<Vec<Client>> {
+        let url = self.workspace_url(credentials.workspace, "clients");
         Ok(self
-            .get::<ClientDto>(config, url, "fetch clients")?
+            .get::<ClientDto>(credentials.token, url, "fetch clients")?
             .into_iter()
             .map(|dto| Client {
                 id: dto.id.unwrap_or_default(),
@@ -143,10 +158,14 @@ impl ClientApi for HttpClient {
             .collect())
     }
 
-    fn projects(&self, config: &Config) -> Result<Vec<Project>> {
-        let url = self.workspace_url(config, "projects");
+    fn projects(
+        &self,
+        credentials: Credentials<'_>,
+        project_settings: &BTreeMap<i64, ProjectSettings>,
+    ) -> Result<Vec<Project>> {
+        let url = self.workspace_url(credentials.workspace, "projects");
         Ok(self
-            .get::<ProjectDto>(config, url, "fetch projects")?
+            .get::<ProjectDto>(credentials.token, url, "fetch projects")?
             .into_iter()
             .map(|dto| {
                 let id = dto.id.unwrap_or_default();
@@ -155,7 +174,7 @@ impl ClientApi for HttpClient {
                     .filter(|name| !name.is_empty())
                     .or(dto.project_name)
                     .unwrap_or_default();
-                let settings = config.projects.get(&id);
+                let settings = project_settings.get(&id);
                 let alias = settings
                     .map(|project| &project.display_name)
                     .filter(|name| !name.is_empty())
@@ -174,17 +193,22 @@ impl ClientApi for HttpClient {
             .collect())
     }
 
-    fn time_entries(&self, config: &Config, from: Date, to: Date) -> Result<Vec<TimeEntry>> {
-        let location = model::location(&config.timezone)?;
-        let start = model::utc_midnight(&location, from)?.to_string();
-        let end = model::utc_midnight(&location, to.tomorrow()?)?.to_string();
+    fn time_entries(
+        &self,
+        token: &str,
+        location: &TimeZone,
+        from: Date,
+        to: Date,
+    ) -> Result<Vec<TimeEntry>> {
+        let start = model::utc_midnight(location, from)?.to_string();
+        let end = model::utc_midnight(location, to.tomorrow()?)?.to_string();
         let query = form_urlencoded::Serializer::new(String::new())
             .append_pair("end_date", &end)
             .append_pair("meta", "true")
             .append_pair("start_date", &start)
             .finish();
         let url = format!("{}/me/time_entries?{query}", self.endpoint);
-        self.get::<EntryDto>(config, url, "fetch time entries")?
+        self.get::<EntryDto>(token, url, "fetch time entries")?
             .into_iter()
             .map(|dto| {
                 let id = dto.id.unwrap_or_default();
