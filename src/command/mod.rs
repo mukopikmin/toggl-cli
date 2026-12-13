@@ -3,7 +3,7 @@ use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
 
 use anyhow::{Result, anyhow, bail};
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use serde::Serialize;
 
 use crate::{config, toggl::ClientApi};
@@ -89,7 +89,7 @@ pub struct App<'a> {
     pub input: &'a mut dyn BufRead,
     pub output: &'a mut dyn Write,
     pub home: Option<PathBuf>,
-    pub now: Zoned,
+    pub now: ZonedDateTime,
     pub version: &'a str,
     pub interactive_input: bool,
     pub interactive_output: bool,

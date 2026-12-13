@@ -112,11 +112,11 @@ fn invoke(home: &Path, api: &Api, now: &str, input: &str, args: &[&str]) -> (Res
         now: if now.ends_with('Z') {
             now.parse::<jiff::Timestamp>()
                 .unwrap()
-                .to_zoned(jiff::tz::TimeZone::UTC)
+                .to_zoned_datetime(jiff::tz::TimeZone::UTC)
         } else {
             strtime::parse("%Y-%m-%dT%H:%M:%S%:z", now)
                 .unwrap()
-                .to_zoned()
+                .to_zoned_datetime()
                 .unwrap()
         },
         version: "1.2.3",

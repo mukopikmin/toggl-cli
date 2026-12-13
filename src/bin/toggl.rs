@@ -1,7 +1,7 @@
 use std::io::{self, IsTerminal};
 use std::process::ExitCode;
 
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use toggl_cli::{VERSION, command, config, toggl::HttpClient};
 
 fn main() -> ExitCode {
@@ -15,7 +15,7 @@ fn main() -> ExitCode {
         input: &mut stdin.lock(),
         output: &mut stdout.lock(),
         home: config::home(),
-        now: Zoned::now(),
+        now: ZonedDateTime::now(),
         version: VERSION,
         interactive_input: stdin.is_terminal(),
         interactive_output: stdout.is_terminal(),
