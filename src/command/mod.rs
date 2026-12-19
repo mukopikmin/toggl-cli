@@ -6,7 +6,10 @@ use anyhow::{Result, anyhow, bail};
 use jiff::ZonedDateTime;
 use serde::Serialize;
 
-use crate::{config, toggl::ClientApi};
+use crate::{
+    config,
+    toggl::{ClientApi, Credentials},
+};
 
 mod completion;
 mod lists;
@@ -253,8 +256,16 @@ impl App<'_> {
         let format = options.format.unwrap_or_default();
         self.validate_watch(options.watch, format)?;
         let fields = lists::select("client", lists::CLIENT_FIELDS, options.fields)?;
-        let clients = self.client.clients(&self.load_config()?.config)?;
+        let config = self.load_config()?.config;
+        let clients = self.client.clients(credentials(&config))?;
         self.write_list(&clients, &fields, format, options.watch, false)
+    }
+}
+
+fn credentials(config: &config::Config) -> Credentials<'_> {
+    Credentials {
+        workspace: &config.workspace,
+        token: &config.token,
     }
 }
 

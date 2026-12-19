@@ -1,10 +1,12 @@
 mod common;
 
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use jiff::tz::TimeZone;
 use toggl_cli::{
     config,
-    toggl::{ClientApi, HttpClient},
+    toggl::{ClientApi, Credentials, HttpClient},
 };
 
 #[test]
@@ -44,24 +46,25 @@ fn clients_and_projects_map_toggl_responses_and_authorization() {
         common::respond(socket, "200 OK", body);
     });
     let client = HttpClient::new(&format!("{endpoint}/api/v9/")).unwrap();
-    let config = config::parse(
-        r#"
-workspace = "one/two?"
-token = "tok"
-[projects."2"]
-display_name = "Shown"
-display_order = 4
-hidden = true
-"#,
-    )
-    .unwrap();
-    let clients = client.clients(&config).unwrap();
+    let credentials = Credentials {
+        workspace: "one/two?",
+        token: "tok",
+    };
+    let settings = BTreeMap::from([(
+        2,
+        config::Project {
+            display_name: "Shown".into(),
+            display_order: Some(4.0),
+            hidden: true,
+        },
+    )]);
+    let clients = client.clients(credentials).unwrap();
     assert_eq!(
         clients.iter().map(|client| client.id).collect::<Vec<_>>(),
         [2, 4]
     );
     assert_eq!(clients[1].name, "New");
-    let projects = client.projects(&config).unwrap();
+    let projects = client.projects(credentials, &settings).unwrap();
     assert_eq!(projects.len(), 4);
     assert!(!projects[2].active && !projects[3].active);
     assert_eq!(projects[0].name, "Active");
@@ -111,12 +114,13 @@ fn time_entries_use_inclusive_local_dates_across_dst_and_aliases() {
             ]"#);
         });
         let client = HttpClient::new(&endpoint).unwrap();
-        let config = config::Config {
-            timezone: zone.into(),
-            ..config::Config::default()
-        };
         let entries = client
-            .time_entries(&config, from.parse().unwrap(), to.parse().unwrap())
+            .time_entries(
+                "tok",
+                &TimeZone::get(zone).unwrap(),
+                from.parse().unwrap(),
+                to.parse().unwrap(),
+            )
             .unwrap();
         assert_eq!(entries[0].project_id, Some(2));
         assert_eq!(entries[0].duration_seconds, -5);
@@ -140,11 +144,11 @@ fn distinguishes_empty_json_malformed_json_and_http_errors() {
         let (endpoint, task) = common::serve(1, move |_, socket| {
             common::respond(socket, status, payload.as_bytes())
         });
-        let config = config::Config {
-            workspace: "123".into(),
-            ..config::Config::default()
+        let credentials = Credentials {
+            workspace: "123",
+            token: "tok",
         };
-        let result = HttpClient::new(&endpoint).unwrap().clients(&config);
+        let result = HttpClient::new(&endpoint).unwrap().clients(credentials);
         match (status, payload) {
             ("200 OK", "null" | "[]") => assert!(result.unwrap().is_empty()),
             ("200 OK", _) => assert!(result.is_err()),
@@ -172,7 +176,8 @@ fn invalid_time_entries_fail_at_the_api_boundary() {
         let (endpoint, task) =
             common::serve(1, move |_, socket| common::respond(socket, "200 OK", body));
         let result = HttpClient::new(&endpoint).unwrap().time_entries(
-            &config::Config::default(),
+            "tok",
+            &TimeZone::UTC,
             "2026-05-01".parse().unwrap(),
             "2026-05-01".parse().unwrap(),
         );
