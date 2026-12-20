@@ -10,7 +10,7 @@ use super::lists::{Field, select};
 use super::options::{ListArgs, OutputArgs, SummaryArgs};
 use super::output::{clipboard, delimited, spreadsheet_text, terminal_text};
 use super::templates::{Period, settings, validate_output};
-use super::{App, Format, json, usage};
+use super::{App, Format, credentials, json, usage};
 
 const ENTRY_FIELDS: &[Field<OutputEntry>] = &[
     Field("id", "id", "id", |e| e.id.into()),
@@ -73,7 +73,9 @@ impl App<'_> {
                 (from, today)
             }
         };
-        let mut entries = self.client.time_entries(&config, from, to)?;
+        let mut entries = self
+            .client
+            .time_entries(&config.token, &location, from, to)?;
         entries.retain(|entry| {
             !entry
                 .project_id
@@ -84,7 +86,11 @@ impl App<'_> {
         if format == Format::Json {
             return self.write_summary_text(&summary_json(&summary)?, saved.clipboard);
         }
-        let projects = model::sorted_projects(self.client.projects(&config)?, false);
+        let projects = model::sorted_projects(
+            self.client
+                .projects(credentials(&config), &config.projects)?,
+            false,
+        );
         let days = model::date_range(from, to).collect::<Vec<_>>();
         let mut totals = vec![0.0; days.len()];
         let mut rows = Vec::new();
@@ -196,9 +202,9 @@ impl App<'_> {
             Date::new(today.year(), today.month(), day)
                 .map_err(|_| usage("start and end day must be valid dates"))
         };
-        let mut entries = self
-            .client
-            .time_entries(&config, date(start)?, date(end)?)?;
+        let mut entries =
+            self.client
+                .time_entries(&config.token, &timezone, date(start)?, date(end)?)?;
         entries.sort_by_key(|entry| (entry.start.instant, entry.id));
         let entries = entries
             .into_iter()

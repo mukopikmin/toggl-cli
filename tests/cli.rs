@@ -1,15 +1,16 @@
 use std::cell::Cell;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Cursor, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 use anyhow::Result;
-use jiff::{civil::Date, fmt::strtime};
+use jiff::{civil::Date, fmt::strtime, tz::TimeZone};
 use toggl_cli::command::{App, UsageError};
-use toggl_cli::config::{self, Config};
+use toggl_cli::config;
 use toggl_cli::model::{Client, Project, TimeEntry};
-use toggl_cli::toggl::ClientApi;
+use toggl_cli::toggl::{ClientApi, Credentials};
 
 const NOW: &str = "2026-05-02T12:00:00Z";
 const SETTINGS: &str = "workspace = \"1\"\ntoken = \"hidden-token\"\ntimezone = \"UTC\"\n";
@@ -22,7 +23,7 @@ struct Api {
 }
 
 impl ClientApi for Api {
-    fn clients(&self, _: &Config) -> Result<Vec<Client>> {
+    fn clients(&self, _: Credentials<'_>) -> Result<Vec<Client>> {
         Ok(if self.empty {
             Vec::new()
         } else {
@@ -39,7 +40,11 @@ impl ClientApi for Api {
         })
     }
 
-    fn projects(&self, _: &Config) -> Result<Vec<Project>> {
+    fn projects(
+        &self,
+        _: Credentials<'_>,
+        _: &BTreeMap<i64, config::Project>,
+    ) -> Result<Vec<Project>> {
         self.projects_requested.set(true);
         Ok(if self.empty {
             Vec::new()
@@ -67,7 +72,7 @@ impl ClientApi for Api {
         })
     }
 
-    fn time_entries(&self, _: &Config, from: Date, to: Date) -> Result<Vec<TimeEntry>> {
+    fn time_entries(&self, _: &str, _: &TimeZone, from: Date, to: Date) -> Result<Vec<TimeEntry>> {
         self.requested.set(Some((from, to)));
         Ok(if self.empty {
             Vec::new()
@@ -112,11 +117,11 @@ fn invoke(home: &Path, api: &Api, now: &str, input: &str, args: &[&str]) -> (Res
         now: if now.ends_with('Z') {
             now.parse::<jiff::Timestamp>()
                 .unwrap()
-                .to_zoned(jiff::tz::TimeZone::UTC)
+                .to_zoned_datetime(jiff::tz::TimeZone::UTC)
         } else {
             strtime::parse("%Y-%m-%dT%H:%M:%S%:z", now)
                 .unwrap()
-                .to_zoned()
+                .to_zoned_datetime()
                 .unwrap()
         },
         version: "1.2.3",

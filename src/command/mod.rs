@@ -3,10 +3,13 @@ use std::path::PathBuf;
 
 use anyhow::{Result, anyhow, bail};
 use clap::{Parser, error::ErrorKind};
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use serde::Serialize;
 
-use crate::{config, toggl::ClientApi};
+use crate::{
+    config,
+    toggl::{ClientApi, Credentials},
+};
 
 mod completion;
 mod lists;
@@ -31,7 +34,7 @@ pub struct App<'a> {
     pub input: &'a mut dyn BufRead,
     pub output: &'a mut dyn Write,
     pub home: Option<PathBuf>,
-    pub now: Zoned,
+    pub now: ZonedDateTime,
     pub version: &'a str,
     pub interactive_input: bool,
     pub interactive_output: bool,
@@ -194,7 +197,15 @@ impl App<'_> {
         let OutputArgs { format, watch } = list.output;
         self.validate_watch(watch, format)?;
         let fields = lists::select("client", lists::CLIENT_FIELDS, list.fields.as_deref())?;
-        let clients = self.client.clients(&self.load_config()?.config)?;
+        let config = self.load_config()?.config;
+        let clients = self.client.clients(credentials(&config))?;
         self.write_list(&clients, &fields, format, watch, false)
+    }
+}
+
+fn credentials(config: &config::Config) -> Credentials<'_> {
+    Credentials {
+        workspace: &config.workspace,
+        token: &config.token,
     }
 }

@@ -23,13 +23,19 @@ impl App<'_> {
             let OutputArgs { format, watch } = list.output;
             self.validate_watch(watch, format)?;
             let fields = select("project", PROJECT_FIELDS, list.fields.as_deref())?;
-            let projects = self.client.projects(&self.load_config()?.config)?;
+            let config = self.load_config()?.config;
+            let projects = self
+                .client
+                .projects(super::credentials(&config), &config.projects)?;
             let projects = sorted_projects(projects, include_hidden);
             let truncate = matches!(fields[0].0, "name" | "alias" | "displayName");
             return self.write_list(&projects, &fields, format, watch, truncate);
         }
         let mut document = self.load_config()?;
-        let mut projects = self.client.projects(&document.config)?;
+        let mut projects = self.client.projects(
+            super::credentials(&document.config),
+            &document.config.projects,
+        )?;
         if matches!(command, ProjectCommand::Sync) {
             projects.sort_by_key(|project| project.id);
             let mut missing = Vec::new();

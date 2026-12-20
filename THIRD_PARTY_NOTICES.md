@@ -1641,41 +1641,6 @@ third-party/chromium/LICENSE.
 
 ## MIT License
 
-- [sha2 0.10.9](https://crates.io/crates/sha2/0.10.9)
-
-````text
-Copyright (c) 2006-2009 Graydon Hoare
-Copyright (c) 2009-2013 Mozilla Foundation
-Copyright (c) 2016 Artyom Pavlov
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-````
-
-## MIT License
-
 - [core-foundation-sys 0.8.7](https://crates.io/crates/core-foundation-sys/0.8.7)
 - [core-foundation 0.10.1](https://crates.io/crates/core-foundation/0.10.1)
 
@@ -2279,10 +2244,13 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
-- [digest 0.10.7](https://crates.io/crates/digest/0.10.7)
+- [sha2 0.11.3](https://crates.io/crates/sha2/0.11.3)
 
 ````text
-Copyright (c) 2017 Artyom Pavlov
+Copyright (c) 2016-2026 The RustCrypto Project Developers
+Copyright (c) 2016 Artyom Pavlov
+Copyright (c) 2009-2013 Mozilla Foundation
+Copyright (c) 2006-2009 Graydon Hoare
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -2380,6 +2348,40 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
+- [digest 0.11.3](https://crates.io/crates/digest/0.11.3)
+
+````text
+Copyright (c) 2017-2025 RustCrypto Developers
+Copyright (c) 2017 Artyom Pavlov
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+````
+
+## MIT License
+
 - [bytes 1.12.2](https://crates.io/crates/bytes/1.12.2)
 
 ````text
@@ -2446,10 +2448,11 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
-- [block-buffer 0.10.4](https://crates.io/crates/block-buffer/0.10.4)
+- [getrandom 0.2.17](https://crates.io/crates/getrandom/0.2.17)
 
 ````text
-Copyright (c) 2018-2019 The RustCrypto Project Developers
+Copyright (c) 2018-2024 The rust-random Project Developers
+Copyright (c) 2014 The Rust Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -2479,11 +2482,10 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
-- [getrandom 0.2.17](https://crates.io/crates/getrandom/0.2.17)
+- [block-buffer 0.12.3](https://crates.io/crates/block-buffer/0.12.3)
 
 ````text
-Copyright (c) 2018-2024 The rust-random Project Developers
-Copyright (c) 2014 The Rust Project Developers
+Copyright (c) 2018-2025 The RustCrypto Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -2673,10 +2675,11 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
-- [cpufeatures 0.2.17](https://crates.io/crates/cpufeatures/0.2.17)
+- [const-oid 0.10.3](https://crates.io/crates/const-oid/0.10.3)
+- [cpufeatures 0.3.2](https://crates.io/crates/cpufeatures/0.3.2)
 
 ````text
-Copyright (c) 2020-2025 The RustCrypto Project Developers
+Copyright (c) 2020-2026 The RustCrypto Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -2706,10 +2709,43 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
-- [crypto-common 0.1.7](https://crates.io/crates/crypto-common/0.1.7)
+- [crypto-common 0.2.2](https://crates.io/crates/crypto-common/0.2.2)
 
 ````text
-Copyright (c) 2021 RustCrypto Developers
+Copyright (c) 2021-2026 RustCrypto Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+````
+
+## MIT License
+
+- [hybrid-array 0.4.16](https://crates.io/crates/hybrid-array/0.4.16)
+
+````text
+Copyright (c) 2022-2026 The RustCrypto Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -3265,10 +3301,10 @@ SOFTWARE.
 ## MIT License
 
 - [aho-corasick 1.1.5](https://crates.io/crates/aho-corasick/1.1.5)
-- [jiff-core 0.1.8](https://crates.io/crates/jiff-core/0.1.8)
-- [jiff-tzdb-platform 0.1.3](https://crates.io/crates/jiff-tzdb-platform/0.1.3)
-- [jiff-tzdb 0.1.10](https://crates.io/crates/jiff-tzdb/0.1.10)
-- [jiff 0.2.46](https://crates.io/crates/jiff/0.2.46)
+- [jiff-core 1.1.1](https://crates.io/crates/jiff-core/1.1.1)
+- [jiff-tzdb-platform 1.0.0](https://crates.io/crates/jiff-tzdb-platform/1.0.0)
+- [jiff-tzdb 1.0.0](https://crates.io/crates/jiff-tzdb/1.0.0)
+- [jiff 1.1.1](https://crates.io/crates/jiff/1.1.1)
 - [memchr 2.8.3](https://crates.io/crates/memchr/2.8.3)
 
 ````text
@@ -3411,34 +3447,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-````
-
-## MIT License
-
-- [generic-array 0.14.7](https://crates.io/crates/generic-array/0.14.7)
-
-````text
-The MIT License (MIT)
-
-Copyright (c) 2015 Bartłomiej Kamiński
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 ````
 
 ## Unicode License v3
