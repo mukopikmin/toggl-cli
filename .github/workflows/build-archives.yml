@@ -35,9 +35,11 @@ jobs:
         with:
           ref: ${{ inputs.revision }}
 
-      - name: Install Rust target
+      - name: Install Rust target and notice generator
         shell: bash
-        run: rustup target add '${{ matrix.triple }}'
+        run: |
+          rustup target add '${{ matrix.triple }}'
+          cargo install --locked cargo-about --version 0.9.3 --features cli
 
       - name: Install musl tooling
         if: matrix.target == 'linux-x64'

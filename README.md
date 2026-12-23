@@ -47,4 +47,5 @@ a musl C toolchain to build it locally, or set `TOGGL_E2E_BINARY` to a prebuilt
 binary. GitHub Actions builds release archives for Linux x64, macOS arm64, and
 Windows x64 on native runners.
 
-[Third-party notices](THIRD_PARTY_NOTICES.md)
+Release archives include a `THIRD_PARTY_NOTICES.md` generated from the locked
+dependencies. Run `make notices` to generate a local copy.
