@@ -1,6 +1,6 @@
 mod client;
 mod date;
-mod project;
+pub(crate) mod project;
 mod summary;
 mod time_entry;
 

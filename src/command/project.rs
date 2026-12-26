@@ -7,6 +7,7 @@ use crossterm::{
     execute, terminal,
 };
 
+use crate::model::project::unconfigured_projects;
 use crate::model::{Project, sorted_projects};
 
 use super::lists::{PROJECT_FIELDS, select};
@@ -32,21 +33,17 @@ impl App<'_> {
             return self.write_list(&projects, &fields, format, watch, truncate);
         }
         let mut document = self.load_config()?;
-        let mut projects = self.client.projects(
+        let projects = self.client.projects(
             super::credentials(&document.config),
             &document.config.projects,
         )?;
         if matches!(command, ProjectCommand::Sync) {
-            projects.sort_by_key(|project| project.id);
-            let mut missing = Vec::new();
-            for project in &projects {
-                if project.active
-                    && !document.config.projects.contains_key(&project.id)
-                    && !missing.last().is_some_and(|(id, _)| *id == project.id)
-                {
-                    missing.push((project.id, project.name.as_str()));
-                }
-            }
+            let missing =
+                unconfigured_projects(projects, |id| document.config.projects.contains_key(&id));
+            let missing = missing
+                .iter()
+                .map(|project| (project.id, project.name.as_str()))
+                .collect::<Vec<_>>();
             if missing.is_empty() {
                 return self.emit("All active projects are already configured");
             }
