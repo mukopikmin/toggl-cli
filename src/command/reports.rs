@@ -227,7 +227,7 @@ impl App<'_> {
         let mut entries =
             self.client
                 .time_entries(&config.token, &timezone, date(start)?, date(end)?)?;
-        entries.sort_by_key(|entry| (entry.start.instant, entry.id));
+        model::sort_time_entries(&mut entries);
         let entries = entries
             .into_iter()
             .map(|entry| {
