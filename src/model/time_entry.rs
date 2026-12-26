@@ -47,6 +47,10 @@ pub struct TimeEntry {
     pub description: String,
 }
 
+pub fn sort_time_entries(entries: &mut [TimeEntry]) {
+    entries.sort_by_key(|entry| (entry.start.instant, entry.id));
+}
+
 impl TimeEntry {
     pub fn minutes(&self, now: Timestamp) -> f64 {
         let seconds = if self.duration_seconds < 0 {
@@ -55,5 +59,29 @@ impl TimeEntry {
             self.duration_seconds
         };
         seconds as f64 / 60.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn orders_by_start_instant_then_id() {
+        let entry = |id, start: &str| TimeEntry {
+            id,
+            project_id: None,
+            start: start.parse().unwrap(),
+            stop: None,
+            duration_seconds: 60,
+            description: String::new(),
+        };
+        let mut entries = [
+            entry(1, "2026-05-01T01:00:00Z"),
+            entry(3, "2026-05-01T00:00:00Z"),
+            entry(2, "2026-05-01T09:00:00+09:00"),
+        ];
+        sort_time_entries(&mut entries);
+        assert_eq!(entries.map(|entry| entry.id), [2, 3, 1]);
     }
 }
