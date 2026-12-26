@@ -23,14 +23,15 @@ fn main() -> ExitCode {
     match app.run(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
+            if let Some(error) = err.downcast_ref::<command::UsageError>() {
+                let _ = error.print();
+                return ExitCode::FAILURE;
+            }
             eprintln!("Error: {err}");
             if err.is::<config::MissingFile>() {
                 eprintln!(
                     "Please create ~/.config/toggl-cli/config.toml with the following format:\nworkspace = \"your_workspace_id\"\ntoken = \"your_api_token\""
                 );
-            }
-            if err.is::<command::UsageError>() {
-                eprintln!("\n{}", command::HELP);
             }
             ExitCode::FAILURE
         }
