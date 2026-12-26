@@ -148,16 +148,59 @@ fn help_errors_and_streams() {
             .output()
             .unwrap()
     };
+    let help = command(&["--help"]);
     for args in [&[][..], &["--help"], &["-h"]] {
         let output = command(args);
         assert!(output.status.success());
-        assert!(
-            String::from_utf8(output.stdout)
-                .unwrap()
-                .starts_with("Usage:\n")
-        );
+        assert_eq!(output.stdout, help.stdout);
         assert!(output.stderr.is_empty());
     }
+    let help = String::from_utf8(help.stdout).unwrap();
+    assert!(help.contains("Usage: toggl <COMMAND>") && help.contains("summary"));
+    assert!(!help.contains("__complete"));
+    for (args, usage, included, excluded) in [
+        (
+            &["summary", "--help"][..],
+            "toggl summary",
+            "--month",
+            "--force",
+        ),
+        (
+            &["template", "add", "-h"],
+            "toggl template add",
+            "--force",
+            "--month",
+        ),
+        (
+            &["project", "list", "--help"],
+            "toggl project list",
+            "--include-hidden",
+            "--days",
+        ),
+        (
+            &["client", "list", "--help"],
+            "toggl client list",
+            "--fields",
+            "--include-hidden",
+        ),
+    ] {
+        let output = command(args);
+        assert!(
+            output.status.success() && output.stderr.is_empty(),
+            "{args:?}"
+        );
+        let help = String::from_utf8(output.stdout).unwrap();
+        assert!(help.contains(&format!("Usage: {usage} ")));
+        assert!(help.contains(included) && !help.contains(excluded));
+        assert!(help.contains("csv, tsv, json, table"));
+    }
+    let output = command(&["project", "list", "--unknown"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let message = String::from_utf8(output.stderr).unwrap();
+    assert!(message.starts_with("error:") && message.contains("--unknown"));
+    assert!(message.contains("Usage: toggl project list"));
+    assert_eq!(message.matches("Usage:").count(), 1);
     let output = command(&["--version"]);
     assert!(output.status.success());
     assert_eq!(
@@ -675,4 +718,128 @@ fn field_selection_escaping_and_completion() {
             .1
             .contains("2026-05-01T03:30:00.1+04:00")
     );
+}
+
+#[test]
+fn completion_follows_the_command_tree() {
+    let home = tempfile::tempdir().unwrap();
+    let api = Api::default();
+    let complete = |words: &[&str]| {
+        let args = [&["__complete"][..], words].concat();
+        let (result, output) = invoke(home.path(), &api, NOW, "", &args);
+        result.unwrap();
+        output
+    };
+    assert_eq!(complete(&["tem"]), "template\n");
+    assert_eq!(
+        complete(&["template", ""]),
+        "add\nlist\nshow\ndelete\n-h\n--help\n"
+    );
+    assert_eq!(
+        complete(&["template", "add", "focus", "--f"]),
+        "--format\n--force\n"
+    );
+    assert_eq!(complete(&["template", "list", ""]), "-h\n--help\n");
+    let summary = complete(&["summary", "--"]);
+    for flag in [
+        "--template",
+        "--daily-total",
+        "--date",
+        "--project",
+        "--no-clipboard",
+    ] {
+        assert!(summary.lines().any(|candidate| candidate == flag), "{flag}");
+    }
+    assert!(!summary.contains("--force"));
+    assert_eq!(
+        complete(&["summary", "--template", "my-report", "--dai"]),
+        "--daily-total\n"
+    );
+    assert_eq!(complete(&["summary", "-fj"]), "-fjson\n");
+    assert_eq!(complete(&["summary", "-f=j"]), "-f=json\n");
+    assert_eq!(complete(&["update", "--channel=n"]), "--channel=nightly\n");
+    assert_eq!(complete(&["completion", "z"]), "zsh\n");
+    assert_eq!(
+        complete(&["client", "list", "--fields", "name,"]),
+        "name,id\n"
+    );
+    assert_eq!(
+        complete(&["project", "list", "--fields=id,dis"]),
+        "--fields=id,displayName\n--fields=id,displayOrder\n"
+    );
+    assert_eq!(complete(&["summary", "--", ""]), "");
+}
+
+#[test]
+fn repeated_options_and_template_overrides_use_the_last_value() {
+    let home = setup(SETTINGS);
+    let api = Api::default();
+    let run = |args: &[&str]| {
+        let (result, output) = invoke(home.path(), &api, NOW, "", args);
+        result.unwrap();
+        output
+    };
+    run(&[
+        "template",
+        "add",
+        "focus",
+        "-d2",
+        "--no-date",
+        "--no-project",
+        "-fcsv",
+        "--clipboard",
+    ]);
+    let actual = run(&[
+        "summary",
+        "--template=focus",
+        "--date",
+        "--no-date",
+        "--date",
+        "--project",
+        "--no-clipboard",
+        "-fjson",
+        "--format",
+        "tsv",
+        "-d2",
+        "-d1",
+    ]);
+    assert_eq!(actual, run(&["summary", "-d1", "-ftsv"]));
+}
+
+#[test]
+fn clap_reports_the_invalid_argument_and_accepts_short_assignments() {
+    let home = setup(SETTINGS);
+    let api = Api::default();
+    let run = |args: &[&str]| invoke(home.path(), &api, NOW, "", args);
+    for (args, detail) in [
+        (&["project"][..], "toggl project"),
+        (&["template", "missing"], "missing"),
+        (&["config", "-f"], "--format"),
+        (&["config", "-fxml", "--format=json"], "xml"),
+        (&["summary", "--days", "-1"], "-1"),
+        (&["summary", "--days", "1", "--month=202605"], "--month"),
+        (&["summary", "2026-05-01"], "END_DATE"),
+        (&["summary", "--date", "-"], "END_DATE"),
+        (&["time-entry", "list", "1"], "END_DAY"),
+        (&["config", "--fields=id"], "--fields"),
+        (&["client", "list", "--separator=:"], "--separator"),
+        (&["config", "--watch=true"], "--watch"),
+        (&["update", "--channel=beta"], "stable, nightly"),
+    ] {
+        let (result, output) = run(args);
+        let error = result.unwrap_err();
+        assert!(error.is::<UsageError>() && output.is_empty(), "{args:?}");
+        assert!(error.to_string().contains(detail), "{args:?}: {error}");
+    }
+    for (short, long) in [
+        (&["config", "-f=json"][..], &["config", "--format=json"][..]),
+        (&["summary", "-d=7"], &["summary", "--days=7"]),
+        (&["completion", "--", "bash"], &["completion", "bash"]),
+    ] {
+        let (result, output) = run(short);
+        result.unwrap();
+        let (result, expected) = run(long);
+        result.unwrap();
+        assert_eq!(output, expected);
+    }
 }

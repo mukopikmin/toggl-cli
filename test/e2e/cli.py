@@ -93,10 +93,14 @@ class CliTests(unittest.TestCase):
             config = pathlib.Path(home) / ".config/toggl-cli/config.toml"
             config.parent.mkdir(parents=True)
             config.write_text(f'workspace = "123"\ntoken = "{token}"\ntimezone = "Asia/Tokyo"\n')
-            certificate = ROOT / "cert.pem" if trust else pathlib.Path(home) / "missing.pem"
+            # Use the container's normal CA roots for the negative test. An
+            # empty trust store can fail before the TLS handshake starts.
+            env = {"HOME": home}
+            if trust:
+                env.update(SSL_CERT_FILE=str(ROOT / "cert.pem"), SSL_CERT_DIR=home)
             result = subprocess.run(
                 [ROOT / "toggl", *args],
-                env={"HOME": home, "SSL_CERT_FILE": str(certificate), "SSL_CERT_DIR": home},
+                env=env,
                 capture_output=True, text=True, timeout=10,
             )
         self.assertEqual(result.returncode, exit_code, result.stderr)
