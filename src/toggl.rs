@@ -7,8 +7,7 @@ use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use serde::{Deserialize, de::DeserializeOwned};
 use ureq::http::Uri;
 
-use crate::config::Project as ProjectSettings;
-use crate::model::{self, Client, Project, TimeEntry};
+use crate::model::{self, Client, Project, ProjectSettings, TimeEntry};
 
 const ENDPOINT: &str = "https://api.track.toggl.com/api/v9";
 const PATH_SEGMENT: &AsciiSet = &CONTROLS
@@ -174,21 +173,8 @@ impl ClientApi for HttpClient {
                     .filter(|name| !name.is_empty())
                     .or(dto.project_name)
                     .unwrap_or_default();
-                let settings = project_settings.get(&id);
-                let alias = settings
-                    .map(|project| &project.display_name)
-                    .filter(|name| !name.is_empty())
-                    .cloned();
-                let display_name = alias.clone().unwrap_or_else(|| name.clone());
-                Project {
-                    id,
-                    alias,
-                    display_name,
-                    name,
-                    active: dto.active.or(dto.project_active).unwrap_or(false),
-                    hidden: settings.is_some_and(|project| project.hidden),
-                    display_order: settings.and_then(|project| project.display_order),
-                }
+                let active = dto.active.or(dto.project_active).unwrap_or(false);
+                Project::new(id, name, active, project_settings.get(&id))
             })
             .collect())
     }
