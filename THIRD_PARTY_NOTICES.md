@@ -3015,6 +3015,7 @@ SOFTWARE.
 - [dispatch2 0.3.1](https://crates.io/crates/dispatch2/0.3.1)
 - [objc2-encode 4.1.0](https://crates.io/crates/objc2-encode/4.1.0)
 - [objc2 0.6.5](https://crates.io/crates/objc2/0.6.5)
+- [winapi-x86_64-pc-windows-gnu 0.4.0](https://crates.io/crates/winapi-x86_64-pc-windows-gnu/0.4.0)
 - [windows-link 0.2.1](https://crates.io/crates/windows-link/0.2.1)
 - [windows-sys 0.61.2](https://crates.io/crates/windows-sys/0.61.2)
 

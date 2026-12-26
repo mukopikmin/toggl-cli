@@ -47,7 +47,11 @@ make check
 `make test-e2e` uses Docker and OpenSSL to test a Linux x64 release binary
 against a local mock API. Install the `x86_64-unknown-linux-musl` Rust target and
 a musl C toolchain to build it locally, or set `TOGGL_E2E_BINARY` to a prebuilt
-binary. GitHub Actions builds release archives for Linux x64, macOS arm64, and
-Windows x64 on native runners.
+binary.
+
+GitHub Actions builds all release archives on Ubuntu. Linux x64 uses musl,
+macOS arm64 uses `cargo-zigbuild` with Zig 0.16.0 and the macOS 15.5 SDK, and
+Windows x64 uses MinGW-w64 with the `x86_64-pc-windows-gnu` Rust target. To build
+the macOS archive locally from Linux, set `SDKROOT` to the macOS SDK directory.
 
 [Third-party notices](THIRD_PARTY_NOTICES.md)

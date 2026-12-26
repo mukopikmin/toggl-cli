@@ -40,12 +40,27 @@ for spec in darwin-arm64:aarch64-apple-darwin linux-x64:x86_64-unknown-linux-mus
   target=${spec%%:*}
   if [ -n "$selected_targets" ]; then case " $selected_targets " in *" $target "*) ;; *) continue;; esac; fi
   triple=${spec#*:}
+  cargo_command=build
+  case "$target:$host" in
+    darwin-arm64:*-linux-*)
+      cargo_command=zigbuild
+      export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
+      ;;
+    windows-x64:*-linux-*)
+      triple=x86_64-pc-windows-gnu
+      export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER="${CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER:-x86_64-w64-mingw32-gcc}"
+      if ! command -v zip >/dev/null 2>&1; then
+        echo 'Missing required archive command: zip' >&2
+        exit 1
+      fi
+      ;;
+  esac
   root="toggl-cli-v${version}-${target}"; [ "$requested_version" = nightly ] && root="toggl-cli-nightly-${target}"
   rm -f "dist/$root.tar.gz" "dist/$root.tar.gz.sha256" "dist/$root.zip" "dist/$root.zip.sha256"
   current_stage="$(mktemp -d "${TMPDIR:-/tmp}/toggl-cli-release.XXXXXX")"
   mkdir -p "$current_stage/$root"
   binary=toggl; [ "$target" = windows-x64 ] && binary=toggl.exe
-  TOGGL_VERSION=$version cargo build --locked --release --target "$triple" --target-dir "$build_dir" --bin toggl
+  TOGGL_VERSION=$version cargo "$cargo_command" --locked --release --target "$triple" --target-dir "$build_dir" --bin toggl
   cp "$build_dir/$triple/release/$binary" "$current_stage/$root/$binary"
   cp README.md THIRD_PARTY_NOTICES.md scripts/install-completions.sh "$current_stage/$root/"
   mkdir -p "$current_stage/$root/completions"
