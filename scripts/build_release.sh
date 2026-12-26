@@ -30,9 +30,10 @@ case " $selected_targets " in "  "|*" linux-x64 "*|*" darwin-arm64 "*) command -
 
 mkdir -p dist
 dist_dir="$(pwd)/dist"
-current_stage=""
-cleanup() { [ -z "$current_stage" ] || rm -rf "$current_stage"; }
-trap cleanup EXIT HUP INT TERM
+work_dir="$(mktemp -d "${TMPDIR:-/tmp}/toggl-cli-release.XXXXXX")"
+trap 'rm -rf "$work_dir"' EXIT HUP INT TERM
+sh scripts/generate_third_party_notices.sh "$work_dir/THIRD_PARTY_NOTICES.md"
+stage="$work_dir/stage"
 : > dist/checksums.txt
 host="$(rustc -vV | sed -n 's/^host: //p')"
 build_dir="${CARGO_TARGET_DIR:-target}"
@@ -42,37 +43,36 @@ for spec in darwin-arm64:aarch64-apple-darwin linux-x64:x86_64-unknown-linux-mus
   triple=${spec#*:}
   root="toggl-cli-v${version}-${target}"; [ "$requested_version" = nightly ] && root="toggl-cli-nightly-${target}"
   rm -f "dist/$root.tar.gz" "dist/$root.tar.gz.sha256" "dist/$root.zip" "dist/$root.zip.sha256"
-  current_stage="$(mktemp -d "${TMPDIR:-/tmp}/toggl-cli-release.XXXXXX")"
-  mkdir -p "$current_stage/$root"
+  mkdir -p "$stage/$root"
   binary=toggl; [ "$target" = windows-x64 ] && binary=toggl.exe
   TOGGL_VERSION=$version cargo build --locked --release --target "$triple" --target-dir "$build_dir" --bin toggl
-  cp "$build_dir/$triple/release/$binary" "$current_stage/$root/$binary"
-  cp README.md THIRD_PARTY_NOTICES.md scripts/install-completions.sh "$current_stage/$root/"
-  mkdir -p "$current_stage/$root/completions"
-  cp src/command/completions/* "$current_stage/$root/completions/"
-  [ ! -f LICENSE ] || cp LICENSE "$current_stage/$root/LICENSE"
+  cp "$build_dir/$triple/release/$binary" "$stage/$root/$binary"
+  cp README.md "$work_dir/THIRD_PARTY_NOTICES.md" scripts/install-completions.sh "$stage/$root/"
+  mkdir -p "$stage/$root/completions"
+  cp src/command/completions/* "$stage/$root/completions/"
+  [ ! -f LICENSE ] || cp LICENSE "$stage/$root/LICENSE"
   if [ "$triple" = "$host" ] || { [ "$target" = linux-x64 ] && [ "$host" = x86_64-unknown-linux-gnu ]; }; then
-    test "$("$current_stage/$root/$binary" --version)" = "$version"
+    test "$("$stage/$root/$binary" --version)" = "$version"
     for shell in bash zsh fish; do
-      "$current_stage/$root/$binary" completion "$shell" > "$current_stage/completion"
-      cmp "$current_stage/completion" "$current_stage/$root/completions/$shell"
+      "$stage/$root/$binary" completion "$shell" > "$stage/completion"
+      cmp "$stage/completion" "$stage/$root/completions/$shell"
     done
   fi
   if [ "$target" = windows-x64 ]; then
     archive="$root.zip"
     if command -v zip >/dev/null 2>&1; then
-      (cd "$current_stage" && zip -qr "$dist_dir/$archive" "$root")
+      (cd "$stage" && zip -qr "$dist_dir/$archive" "$root")
     else
-      TOGGL_ARCHIVE_ROOT="$(cygpath -w "$current_stage/$root")" \
+      TOGGL_ARCHIVE_ROOT="$(cygpath -w "$stage/$root")" \
       TOGGL_ARCHIVE_PATH="$(cygpath -w "$dist_dir/$archive")" \
         powershell.exe -NoProfile -NonInteractive -Command \
         '$ErrorActionPreference = "Stop"; Compress-Archive -LiteralPath $env:TOGGL_ARCHIVE_ROOT -DestinationPath $env:TOGGL_ARCHIVE_PATH'
     fi
   else
     archive="$root.tar.gz"
-    tar -C "$current_stage" -czf "dist/$archive" "$root"
+    tar -C "$stage" -czf "dist/$archive" "$root"
   fi
-  rm -rf "$current_stage"; current_stage=""
+  rm -rf "$stage"
   checksum="$(sha256_file "dist/$archive")"
   printf '%s\n' "$checksum" > "dist/$archive.sha256"
   printf '%s  %s\n' "$checksum" "$archive" >> dist/checksums.txt

@@ -15,7 +15,7 @@ help:
 	  'make test           Run Rust tests' \
 	  'make test-e2e       Test the release binary in Docker' \
 	  'make vet            Run Clippy' \
-	  'make notices        Regenerate third-party notices' \
+	  'make notices        Generate THIRD_PARTY_NOTICES.md for local inspection' \
 	  'make check-vuln     Audit Cargo.lock with RustSec' \
 	  'make release VERSION=0.1.0 [TARGET=linux-x64]' \
 	  '                    Build release archives in dist/'
@@ -29,16 +29,16 @@ check-fmt:
 check-shell:
 	sh -n install.sh
 	sh -n scripts/build_release.sh
-	sh -n scripts/check_third_party_notices.sh
+	sh -n scripts/generate_third_party_notices.sh
 	sh -n scripts/install-completions.sh
 	sh -n test/e2e/run.sh
 	bash -n src/command/completions/bash
 
 check-notices:
-	sh scripts/check_third_party_notices.sh
+	sh scripts/generate_third_party_notices.sh > /dev/null
 
 notices:
-	sh scripts/check_third_party_notices.sh --write
+	sh scripts/generate_third_party_notices.sh THIRD_PARTY_NOTICES.md
 
 vet:
 	cargo clippy --locked --all-targets -- -D warnings

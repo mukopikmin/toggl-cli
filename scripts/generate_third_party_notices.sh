@@ -1,10 +1,10 @@
 #!/bin/sh
 set -eu
 
-case "${1:-}" in
-  ""|--write) ;;
-  *) echo "usage: check_third_party_notices.sh [--write]" >&2; exit 1 ;;
-esac
+if [ "$#" -gt 1 ]; then
+  echo "usage: generate_third_party_notices.sh [OUTPUT]" >&2
+  exit 1
+fi
 
 tmp="$(mktemp -d)"
 trap 'rm -f "$tmp/raw.md" "$tmp/notices.md"; rmdir "$tmp"' EXIT HUP INT TERM
@@ -22,9 +22,8 @@ awk '{
   print
 }' "$tmp/raw.md" > "$tmp/notices.md"
 
-if [ "${1:-}" = --write ]; then
-  cp "$tmp/notices.md" THIRD_PARTY_NOTICES.md
-elif ! diff -u THIRD_PARTY_NOTICES.md "$tmp/notices.md"; then
-  echo "Third-party notices have changed. Run make notices and review the result." >&2
-  exit 1
+if [ "$#" -eq 1 ]; then
+  cp "$tmp/notices.md" "$1"
+else
+  cat "$tmp/notices.md"
 fi
