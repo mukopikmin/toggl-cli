@@ -7,10 +7,10 @@ use crate::config::templates::{SavedSummary, validate_name};
 use crate::model;
 
 use super::lists::{Field, select};
-use super::options::{SUMMARY_OPTIONS, unsigned_integer};
+use super::options::{ListArgs, OutputArgs, SummaryArgs};
 use super::output::{clipboard, delimited, spreadsheet_text, terminal_text};
 use super::templates::{Period, settings, validate_output};
-use super::{App, Format, credentials, json, parse, usage};
+use super::{App, Format, credentials, json, usage};
 
 const ENTRY_FIELDS: &[Field<OutputEntry>] = &[
     Field("id", "id", "id", |e| e.id.into()),
@@ -32,19 +32,8 @@ pub fn entry_field_names() -> impl Iterator<Item = &'static str> {
 }
 
 impl App<'_> {
-    pub(super) fn summary(&mut self, args: &[String]) -> Result<()> {
-        let allowed = [
-            SUMMARY_OPTIONS,
-            &["template", "month", "watch", "daily-total"],
-        ]
-        .concat();
-        let options = parse(args, &allowed)?;
-        if options.month.is_some() && (options.days.is_some() || !options.positional.is_empty()) {
-            return Err(usage(
-                "summary accepts only one of start and end date, --days, or --month",
-            ));
-        }
-        let saved = if let Some(name) = options.template {
+    pub(super) fn summary(&mut self, options: SummaryArgs) -> Result<()> {
+        let saved = if let Some(name) = options.template.as_deref() {
             validate_name(name).map_err(|error| usage(error.to_string()))?;
             self.load_templates()?
                 .entries
@@ -53,8 +42,8 @@ impl App<'_> {
         } else {
             SavedSummary::default()
         };
-        let saved = settings(saved, &options, &options.positional)?;
-        let month = options.month.map(parse_month).transpose()?;
+        let saved = settings(saved, options.settings)?;
+        let month = options.month.as_deref().map(parse_month).transpose()?;
         let format = validate_output(&saved)?;
         if format == Format::Json && options.daily_total {
             return Err(usage("--daily-total cannot be used with json format"));
@@ -194,21 +183,10 @@ impl App<'_> {
         Ok(())
     }
 
-    pub(super) fn time_entries(&mut self, args: &[String]) -> Result<()> {
-        let options = parse(args, &["format", "watch", "fields"])?;
-        let [start, end] = options.positional.as_slice() else {
-            return Err(usage("time-entry list requires start and end day"));
-        };
-        let format = options.format.unwrap_or_default();
-        self.validate_watch(options.watch, format)?;
-        let fields = select("time-entry", ENTRY_FIELDS, options.fields)?;
-        let parse_day = |value| {
-            unsigned_integer(value).ok_or_else(|| usage("start and end day must be valid integers"))
-        };
-        let (start, end) = (parse_day(start)?, parse_day(end)?);
-        if !(1..=31).contains(&start) || !(1..=31).contains(&end) {
-            return Err(usage("start and end day must be valid dates"));
-        }
+    pub(super) fn time_entries(&mut self, start: i8, end: i8, list: ListArgs) -> Result<()> {
+        let OutputArgs { format, watch } = list.output;
+        self.validate_watch(watch, format)?;
+        let fields = select("time-entry", ENTRY_FIELDS, list.fields.as_deref())?;
         if start > end {
             return Err(usage("start day must not be after end day"));
         }
@@ -217,7 +195,7 @@ impl App<'_> {
         let now = self.now.timestamp();
         let today = timezone.to_datetime(now).date();
         let date = |day| {
-            model::day_in_month(today, day as i8)
+            model::day_in_month(today, day)
                 .map_err(|_| usage("start and end day must be valid dates"))
         };
         let mut entries =
@@ -238,7 +216,7 @@ impl App<'_> {
                 }
             })
             .collect::<Vec<_>>();
-        self.write_list(&entries, &fields, format, options.watch, false)
+        self.write_list(&entries, &fields, format, watch, false)
     }
 }
 
