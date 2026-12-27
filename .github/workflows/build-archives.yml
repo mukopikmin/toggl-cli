@@ -23,7 +23,6 @@ jobs:
           - target: linux-x64
             triple: x86_64-unknown-linux-musl
           - target: darwin-arm64
-            triple: aarch64-apple-darwin
           - target: windows-x64
             triple: x86_64-pc-windows-gnu
     steps:
@@ -32,11 +31,12 @@ jobs:
         with:
           ref: ${{ inputs.revision }}
 
-      - name: Install Rust target and notice generator
-        shell: bash
-        run: |
-          rustup target add '${{ matrix.triple }}'
-          cargo install --locked cargo-about --version 0.9.3 --features cli
+      - name: Install Rust target
+        if: matrix.target != 'darwin-arm64'
+        run: rustup target add '${{ matrix.triple }}'
+
+      - name: Install notice generator
+        run: cargo install --locked cargo-about --version 0.9.3 --features cli
 
       - name: Install musl tooling
         if: matrix.target == 'linux-x64'
@@ -46,14 +46,19 @@ jobs:
 
       - name: Install macOS cross-build tooling
         if: matrix.target == 'darwin-arm64'
+        uses: mukopikmin/setup-zig-cross-compilation@95313bf1a32a51bc017313118e1dde25a5708981 # v0.2.0
+        with:
+          language: rust
+          target: ${{ matrix.target }}
+          zig-version: '0.16.0'
+          cargo-zigbuild-version: '0.25.1'
+
+      - name: Install macOS SDK
+        if: matrix.target == 'darwin-arm64'
         env:
           SDK_VERSION: '15.5'
           SDK_SHA256: c15cf0f3f17d714d1aa5a642da8e118db53d79429eb015771ba816aa7c6c1cbd
         run: |
-          python3 -m pip install --only-binary=:all: --target "$RUNNER_TEMP/zig" ziglang==0.16.0
-          echo "$RUNNER_TEMP/zig/ziglang" >> "$GITHUB_PATH"
-          cargo install --locked --version 0.25.1 cargo-zigbuild
-
           sdk="MacOSX${SDK_VERSION}.sdk"
           archive="$RUNNER_TEMP/$sdk.tar.xz"
           curl --fail --silent --show-error --location --retry 3 \
