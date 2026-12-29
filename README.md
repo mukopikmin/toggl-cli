@@ -4,10 +4,18 @@ A Rust command-line tool for summarizing Toggl Track time by project and date.
 
 ## Install
 
-On Linux (x64 or arm64) or macOS (arm64), run:
+Use the installer to download the latest stable release on Linux (x64 or arm64)
+or macOS (arm64).
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mukopikmin/toggl-cli/main/install.sh | sh
+```
+
+If the latest stable release does not include a Linux arm64 archive, use the
+nightly build once its Linux arm64 archive is available.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mukopikmin/toggl-cli/main/install.sh | sh -s -- --nightly
 ```
 
 Add `$HOME/.local/bin` to your `PATH` if needed. On Windows x64, download the
@@ -50,11 +58,9 @@ a musl C toolchain to build it locally, or set `TOGGL_E2E_BINARY` to a prebuilt
 binary.
 
 GitHub Actions builds all release archives on Ubuntu x64. Linux x64 and arm64
-use musl. The Linux arm64 and macOS arm64 archives use `cargo-zigbuild` with
-Zig 0.16.0. The CI job runs the Linux arm64 binary under QEMU to verify its
-version and shell completions. The macOS build uses the macOS 15.5 SDK, and
+use musl. Linux arm64 and macOS arm64 use `cargo-zigbuild` with Zig 0.16.0.
 Windows x64 uses MinGW-w64 with the `x86_64-pc-windows-gnu` Rust target. To build
-the macOS archive locally from Linux, set `SDKROOT` to the macOS SDK directory.
+the macOS archive locally from Linux, set `SDKROOT` to the macOS 15.5 SDK directory.
 
 To build the Linux arm64 archive, install the `aarch64-unknown-linux-musl` Rust
 target. On Linux x64, install Zig and `cargo-zigbuild`. On Linux arm64, install
