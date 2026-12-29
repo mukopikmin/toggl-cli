@@ -42,7 +42,12 @@ for spec in darwin-arm64:aarch64-apple-darwin linux-x64:x86_64-unknown-linux-mus
   if [ -n "$selected_targets" ]; then case " $selected_targets " in *" $target "*) ;; *) continue;; esac; fi
   triple=${spec#*:}
   cargo_command=build
+  emulator=""
   case "$target:$host" in
+    linux-arm64:x86_64-*-linux-*)
+      cargo_command=zigbuild
+      emulator="$(command -v qemu-aarch64 || true)"
+      ;;
     darwin-arm64:*-linux-*)
       cargo_command=zigbuild
       export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
@@ -66,10 +71,12 @@ for spec in darwin-arm64:aarch64-apple-darwin linux-x64:x86_64-unknown-linux-mus
   mkdir -p "$stage/$root/completions"
   cp src/command/completions/* "$stage/$root/completions/"
   [ ! -f LICENSE ] || cp LICENSE "$stage/$root/LICENSE"
-  if [ "$triple" = "$host" ] || { [ "$target" = linux-x64 ] && [ "$host" = x86_64-unknown-linux-gnu ]; } || { [ "$target" = linux-arm64 ] && [ "$host" = aarch64-unknown-linux-gnu ]; }; then
-    test "$("$stage/$root/$binary" --version)" = "$version"
+  if [ -n "$emulator" ] || [ "$triple" = "$host" ] || { [ "$target" = linux-x64 ] && [ "$host" = x86_64-unknown-linux-gnu ]; } || { [ "$target" = linux-arm64 ] && [ "$host" = aarch64-unknown-linux-gnu ]; }; then
+    set -- "$stage/$root/$binary"
+    if [ -n "$emulator" ]; then set -- "$emulator" "$@"; fi
+    test "$("$@" --version)" = "$version"
     for shell in bash zsh fish; do
-      "$stage/$root/$binary" completion "$shell" > "$stage/completion"
+      "$@" completion "$shell" > "$stage/completion"
       cmp "$stage/completion" "$stage/$root/completions/$shell"
     done
   fi
