@@ -84,7 +84,7 @@ jobs:
             name="${checksum%.sha256}"
             printf '%s  %s\n' "$(cat "${checksum}")" "${name}" >> checksums.txt
           done
-          test "$(wc -l < checksums.txt)" -eq 3
+          test "$(wc -l < checksums.txt)" -eq 4
           sha256sum --check --strict checksums.txt
 
       - name: Attest release archives
