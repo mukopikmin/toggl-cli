@@ -68,7 +68,7 @@ move, delete, or reuse a stable tag.
    time. Monitor it through completion.
 2. On success, confirm the release is stable and latest, uses the approved SHA
    and notes range, and includes the expected merged pull requests while omitting
-   open ones. Check that it has three platform archives, their individual SHA-256
+   open ones. Check that it has four platform archives, their individual SHA-256
    files, and `checksums.txt`. Use the workflow results for checksum and provenance
    verification.
 3. Report the release URL, tag, full SHA, notes range, assets, verification

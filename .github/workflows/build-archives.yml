@@ -22,6 +22,7 @@ jobs:
         include:
           - target: linux-x64
             triple: x86_64-unknown-linux-musl
+          - target: linux-arm64
           - target: darwin-arm64
           - target: windows-x64
             triple: x86_64-pc-windows-gnu
@@ -32,7 +33,7 @@ jobs:
           ref: ${{ inputs.revision }}
 
       - name: Install Rust target
-        if: matrix.target != 'darwin-arm64'
+        if: matrix.triple
         run: rustup target add '${{ matrix.triple }}'
 
       - name: Install notice generator
@@ -44,14 +45,21 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y musl-tools
 
-      - name: Install macOS cross-build tooling
-        if: matrix.target == 'darwin-arm64'
+      - name: Install Zig cross-build tooling
+        if: matrix.target == 'darwin-arm64' || matrix.target == 'linux-arm64'
         uses: mukopikmin/setup-zig-cross-compilation@95313bf1a32a51bc017313118e1dde25a5708981 # v0.2.0
         with:
           language: rust
           target: ${{ matrix.target }}
           zig-version: '0.16.0'
           cargo-zigbuild-version: '0.25.1'
+
+      - name: Install Linux arm64 emulator
+        if: matrix.target == 'linux-arm64'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-user
+          qemu-aarch64 --version
 
       - name: Install macOS SDK
         if: matrix.target == 'darwin-arm64'
