@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-usage() { echo "usage: build_release.sh [--version] VERSION [--target linux-x64|darwin-arm64|windows-x64]" >&2; }
+usage() { echo "usage: build_release.sh [--version] VERSION [--target linux-x64|linux-arm64|darwin-arm64|windows-x64]" >&2; }
 sha256_file() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'; elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'; else echo "required command not found: sha256sum or shasum" >&2; exit 1; fi; }
 requested_version=""
 selected_targets=""
@@ -11,7 +11,7 @@ while [ "$#" -gt 0 ]; do
       requested_version=$2; shift 2 ;;
     --target)
       [ "$#" -ge 2 ] || { echo "Missing value for --target." >&2; exit 1; }
-      case "$2" in linux-x64|darwin-arm64|windows-x64) ;; *) echo "Unknown target: $2. Expected one of: linux-x64, darwin-arm64, windows-x64" >&2; exit 1;; esac
+      case "$2" in linux-x64|linux-arm64|darwin-arm64|windows-x64) ;; *) echo "Unknown target: $2. Expected one of: linux-x64, linux-arm64, darwin-arm64, windows-x64" >&2; exit 1;; esac
       selected_targets="$selected_targets $2"; shift 2 ;;
     --*) echo "Unknown option: $1" >&2; usage; exit 1 ;;
     *) [ -z "$requested_version" ] || { echo "Unexpected argument: $1" >&2; usage; exit 1; }; requested_version=$1; shift ;;
@@ -26,7 +26,7 @@ if [ "$requested_version" = nightly ]; then
   version="nightly-${commit_day}-$(printf '%s' "$commit_sha" | cut -c1-7)"
 fi
 if ! printf '%s\n' "$version" | grep -Eq '^([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?|nightly-[0-9]{8}-[0-9a-f]{7})$'; then echo "Invalid version: $version" >&2; exit 1; fi
-case " $selected_targets " in "  "|*" linux-x64 "*|*" darwin-arm64 "*) command -v tar >/dev/null 2>&1 || { echo "Missing required archive command: tar" >&2; exit 1; };; esac
+case " $selected_targets " in "  "|*" linux-x64 "*|*" linux-arm64 "*|*" darwin-arm64 "*) command -v tar >/dev/null 2>&1 || { echo "Missing required archive command: tar" >&2; exit 1; };; esac
 
 mkdir -p dist
 dist_dir="$(pwd)/dist"
@@ -37,7 +37,7 @@ stage="$work_dir/stage"
 : > dist/checksums.txt
 host="$(rustc -vV | sed -n 's/^host: //p')"
 build_dir="${CARGO_TARGET_DIR:-target}"
-for spec in darwin-arm64:aarch64-apple-darwin linux-x64:x86_64-unknown-linux-musl windows-x64:x86_64-pc-windows-msvc; do
+for spec in darwin-arm64:aarch64-apple-darwin linux-x64:x86_64-unknown-linux-musl linux-arm64:aarch64-unknown-linux-musl windows-x64:x86_64-pc-windows-msvc; do
   target=${spec%%:*}
   if [ -n "$selected_targets" ]; then case " $selected_targets " in *" $target "*) ;; *) continue;; esac; fi
   triple=${spec#*:}
@@ -66,7 +66,7 @@ for spec in darwin-arm64:aarch64-apple-darwin linux-x64:x86_64-unknown-linux-mus
   mkdir -p "$stage/$root/completions"
   cp src/command/completions/* "$stage/$root/completions/"
   [ ! -f LICENSE ] || cp LICENSE "$stage/$root/LICENSE"
-  if [ "$triple" = "$host" ] || { [ "$target" = linux-x64 ] && [ "$host" = x86_64-unknown-linux-gnu ]; }; then
+  if [ "$triple" = "$host" ] || { [ "$target" = linux-x64 ] && [ "$host" = x86_64-unknown-linux-gnu ]; } || { [ "$target" = linux-arm64 ] && [ "$host" = aarch64-unknown-linux-gnu ]; }; then
     test "$("$stage/$root/$binary" --version)" = "$version"
     for shell in bash zsh fish; do
       "$stage/$root/$binary" completion "$shell" > "$stage/completion"

@@ -133,6 +133,7 @@ jobs:
         run: |
           expected="$(printf '%s\n' \
             "toggl-cli-v${VERSION}-darwin-arm64.tar.gz" \
+            "toggl-cli-v${VERSION}-linux-arm64.tar.gz" \
             "toggl-cli-v${VERSION}-linux-x64.tar.gz" \
             "toggl-cli-v${VERSION}-windows-x64.zip" | sort)"
           actual="$(awk '{print $2}' dist/checksums.txt | sort)"

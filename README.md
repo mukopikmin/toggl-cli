@@ -4,7 +4,7 @@ A Rust command-line tool for summarizing Toggl Track time by project and date.
 
 ## Install
 
-On Linux x64 or macOS arm64, run:
+On Linux (x64 or arm64) or macOS (arm64), run:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mukopikmin/toggl-cli/main/install.sh | sh
@@ -49,10 +49,12 @@ against a local mock API. Install the `x86_64-unknown-linux-musl` Rust target an
 a musl C toolchain to build it locally, or set `TOGGL_E2E_BINARY` to a prebuilt
 binary.
 
-GitHub Actions builds all release archives on Ubuntu. Linux x64 uses musl,
+GitHub Actions builds all release archives on Ubuntu. Linux x64 and arm64 use musl,
 macOS arm64 uses `cargo-zigbuild` with Zig 0.16.0 and the macOS 15.5 SDK, and
 Windows x64 uses MinGW-w64 with the `x86_64-pc-windows-gnu` Rust target. To build
 the macOS archive locally from Linux, set `SDKROOT` to the macOS SDK directory.
+On Linux arm64, install the `aarch64-unknown-linux-musl` Rust target and a musl C
+toolchain, then run `make release VERSION=0.1.0 TARGET=linux-arm64`.
 
 Release archives include a `THIRD_PARTY_NOTICES.md` generated from the locked
 dependencies. Run `make notices` to generate a local copy.

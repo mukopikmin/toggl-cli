@@ -131,6 +131,7 @@ impl Channel {
 fn release_target(os: &str, arch: &str) -> Result<&'static str> {
     match (os, arch) {
         ("linux", "x86_64") => Ok("linux-x64"),
+        ("linux", "aarch64") => Ok("linux-arm64"),
         ("macos", "aarch64") => Ok("darwin-arm64"),
         ("windows", "x86_64") => Ok("windows-x64"),
         _ => bail!("Self-update is not supported on {os}/{arch}."),

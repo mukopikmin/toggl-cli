@@ -54,6 +54,9 @@ case "$(uname -s):$(uname -m)" in
   Linux:x86_64 | Linux:amd64)
     target="linux-x64"
     ;;
+  Linux:arm64 | Linux:aarch64)
+    target="linux-arm64"
+    ;;
   *)
     fail "unsupported platform: $(uname -s) $(uname -m)"
     ;;

@@ -52,7 +52,7 @@ jobs:
         working-directory: dist
         run: |
           : > checksums.txt
-          for name in toggl-cli-nightly-darwin-arm64.tar.gz toggl-cli-nightly-linux-x64.tar.gz toggl-cli-nightly-windows-x64.zip; do
+          for name in toggl-cli-nightly-darwin-arm64.tar.gz toggl-cli-nightly-linux-x64.tar.gz toggl-cli-nightly-linux-arm64.tar.gz toggl-cli-nightly-windows-x64.zip; do
             printf '%s  %s\n' "$(cat "${name}.sha256")" "${name}" >> checksums.txt
           done
           sha256sum --check --strict checksums.txt

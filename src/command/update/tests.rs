@@ -7,8 +7,9 @@ mod common;
 fn versions_and_archive_names_are_compatible() {
     assert_eq!(release_target("macos", "aarch64").unwrap(), "darwin-arm64");
     assert_eq!(release_target("linux", "x86_64").unwrap(), "linux-x64");
+    assert_eq!(release_target("linux", "aarch64").unwrap(), "linux-arm64");
     assert_eq!(release_target("windows", "x86_64").unwrap(), "windows-x64");
-    assert!(release_target("linux", "aarch64").is_err());
+    assert!(release_target("linux", "arm").is_err());
     assert_eq!(
         Channel::Nightly.archive("nightly-20260824-c1648a3", "windows-x64"),
         "toggl-cli-nightly-windows-x64.zip"
