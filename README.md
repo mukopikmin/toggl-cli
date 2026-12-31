@@ -37,6 +37,11 @@ To view a summary for the last seven days, including today, run:
 toggl summary --days 7 --format table
 ```
 
+Use `toggl summary --month this` to summarize the current month from its first
+through its last day. The configured time zone determines which month is
+current, with the system time zone as the default. Use
+`toggl summary --month 2026-05` to select a specific month.
+
 Run `toggl --help` to list commands. Add `--help` to a command to see its
 arguments, options, and accepted values, such as `toggl summary --help` or
 `toggl project list --help`. Run `toggl update` to update a release binary.

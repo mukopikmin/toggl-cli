@@ -677,8 +677,64 @@ fn templates_and_month_selection_reuse_saved_output() {
         api.requested.get(),
         Some(("2024-02-01".parse().unwrap(), "2024-02-29".parse().unwrap()))
     );
+    let (result, output) = run(&["summary", "--template", "focus", "--month=this"]);
+    result.unwrap();
+    assert!(output.starts_with("Renamed\t"));
+    assert_eq!(
+        api.requested.get(),
+        Some(("2026-05-01".parse().unwrap(), "2026-05-31".parse().unwrap()))
+    );
     assert!(run(&["template", "delete", "focus"]).0.is_ok());
     assert!(run(&["summary", "--template", "focus"]).0.is_err());
+}
+
+#[test]
+fn summary_this_month_uses_the_configured_calendar_month() {
+    for (zone, now, start, end, days) in [
+        ("UTC", NOW, "2026-05-01", "2026-05-31", 31),
+        (
+            "Asia/Tokyo",
+            "2026-12-31T15:00:00Z",
+            "2027-01-01",
+            "2027-01-31",
+            31,
+        ),
+        (
+            "America/Los_Angeles",
+            "2024-03-01T01:00:00Z",
+            "2024-02-01",
+            "2024-02-29",
+            29,
+        ),
+    ] {
+        let home = setup(&SETTINGS.replace("UTC", zone));
+        let api = Api {
+            empty: true,
+            ..Api::default()
+        };
+        let (result, output) = invoke(
+            home.path(),
+            &api,
+            now,
+            "",
+            &["summary", "--month", "this", "--format", "tsv"],
+        );
+        result.unwrap();
+        assert_eq!(
+            api.requested.get(),
+            Some((start.parse().unwrap(), end.parse().unwrap())),
+            "{zone}"
+        );
+        let headers = output
+            .lines()
+            .next()
+            .unwrap()
+            .split('\t')
+            .collect::<Vec<_>>();
+        assert_eq!(headers.len(), days + 1, "{zone}");
+        assert_eq!(headers[1], start, "{zone}");
+        assert_eq!(headers[days], end, "{zone}");
+    }
 }
 
 #[test]
@@ -818,6 +874,12 @@ fn clap_reports_the_invalid_argument_and_accepts_short_assignments() {
         (&["config", "-fxml", "--format=json"], "xml"),
         (&["summary", "--days", "-1"], "-1"),
         (&["summary", "--days", "1", "--month=202605"], "--month"),
+        (&["summary", "--days", "1", "--month=this"], "--month"),
+        (
+            &["summary", "2026-05-01", "2026-05-02", "--month=this"],
+            "--month",
+        ),
+        (&["summary", "--month=This"], "this"),
         (&["summary", "2026-05-01"], "END_DATE"),
         (&["summary", "--date", "-"], "END_DATE"),
         (&["time-entry", "list", "1"], "END_DAY"),
