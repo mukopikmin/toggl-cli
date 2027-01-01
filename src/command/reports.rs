@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Result, anyhow};
-use jiff::{Span, civil::Date};
+use jiff::civil::Date;
 
 use crate::config::templates::{SavedSummary, validate_name};
 use crate::model;
@@ -65,12 +65,8 @@ impl App<'_> {
             Period::Dates { from, to } => (from, to),
             Period::Days(days) => {
                 let today = location.to_datetime(now).date();
-                let previous = i64::try_from(days.get() - 1)?;
-                let from = Span::new()
-                    .try_days(previous)
-                    .and_then(|span| today.checked_sub(span))
-                    .map_err(|_| usage("days is outside the supported date range"))?;
-                (from, today)
+                model::trailing_dates(today, days)
+                    .map_err(|_| usage("days is outside the supported date range"))?
             }
         };
         let mut entries = self
@@ -199,7 +195,7 @@ impl App<'_> {
         let now = self.now.timestamp();
         let today = timezone.to_datetime(now).date();
         let date = |day| {
-            Date::new(today.year(), today.month(), day)
+            model::day_in_month(today, day)
                 .map_err(|_| usage("start and end day must be valid dates"))
         };
         let mut entries =

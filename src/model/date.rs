@@ -1,6 +1,8 @@
+use std::num::NonZeroU64;
+
 use anyhow::{Result, anyhow};
 use jiff::{
-    Timestamp,
+    Span, Timestamp,
     civil::Date,
     tz::{AmbiguousOffset, TimeZone},
 };
@@ -33,9 +35,46 @@ pub fn date_range(start: Date, end: Date) -> impl Iterator<Item = Date> {
         .take_while(move |date| *date <= end)
 }
 
+pub fn trailing_dates(today: Date, days: NonZeroU64) -> Result<(Date, Date)> {
+    let previous = i64::try_from(days.get() - 1)?;
+    let from = today.checked_sub(Span::new().try_days(previous)?)?;
+    Ok((from, today))
+}
+
+pub fn day_in_month(date: Date, day: i8) -> Result<Date, jiff::Error> {
+    Date::new(date.year(), date.month(), day)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn trailing_dates_include_today_and_cross_a_leap_month() {
+        let today = jiff::civil::date(2024, 3, 1);
+        assert_eq!(
+            trailing_dates(today, NonZeroU64::MIN).unwrap(),
+            (today, today)
+        );
+        assert_eq!(
+            trailing_dates(today, NonZeroU64::new(2).unwrap()).unwrap(),
+            (jiff::civil::date(2024, 2, 29), today),
+        );
+    }
+
+    #[test]
+    fn dates_in_month_respect_the_calendar() {
+        let leap_february = jiff::civil::date(2024, 2, 15);
+        assert_eq!(
+            day_in_month(leap_february, 1).unwrap(),
+            jiff::civil::date(2024, 2, 1)
+        );
+        assert_eq!(
+            day_in_month(leap_february, 29).unwrap(),
+            jiff::civil::date(2024, 2, 29)
+        );
+        assert!(day_in_month(jiff::civil::date(2026, 2, 1), 29).is_err());
+    }
 
     #[test]
     fn day_boundaries_handle_midnight_gaps_and_skipped_dates() {
