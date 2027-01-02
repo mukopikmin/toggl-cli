@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use anyhow::{Result, anyhow, bail};
 use toml_edit::{DocumentMut, Item, Table, TableLike, Value, value};
 
+pub use crate::model::ProjectSettings as Project;
+
 pub mod templates;
 
 pub const DISPLAY_PATH: &str = "~/.config/toggl-cli/config.toml";
@@ -21,13 +23,6 @@ impl fmt::Display for MissingFile {
 }
 
 impl std::error::Error for MissingFile {}
-
-#[derive(Default)]
-pub struct Project {
-    pub display_name: String,
-    pub hidden: bool,
-    pub display_order: Option<f64>,
-}
 
 #[derive(Default)]
 pub struct Config {
