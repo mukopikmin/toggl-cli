@@ -43,16 +43,17 @@ impl App<'_> {
             SavedSummary::default()
         };
         let saved = settings(saved, options.settings)?;
-        let month = options.month.as_deref().map(parse_month).transpose()?;
+        let month = options
+            .month
+            .as_deref()
+            .map(parse_month_period)
+            .transpose()?;
         let format = validate_output(&saved)?;
         if format == Format::Json && options.daily_total {
             return Err(usage("--daily-total cannot be used with json format"));
         }
-        let period = if let Some(from) = month {
-            Period::Dates {
-                from,
-                to: from.last_of_month(),
-            }
+        let period = if let Some(period) = month {
+            period
         } else {
             Period::from_saved(&saved)?
                 .ok_or_else(|| usage("summary requires start and end date or --days"))?
@@ -63,6 +64,10 @@ impl App<'_> {
         let now = self.now.timestamp();
         let (from, to) = match period {
             Period::Dates { from, to } => (from, to),
+            Period::CurrentMonth => {
+                let today = location.to_datetime(now).date();
+                (today.first_of_month(), today.last_of_month())
+            }
             Period::Days(days) => {
                 let today = location.to_datetime(now).date();
                 model::trailing_dates(today, days)
@@ -248,8 +253,11 @@ fn rounded(value: f64) -> f64 {
     ((value * 100.0 + 0.5) as i64) as f64 / 100.0
 }
 
-fn parse_month(value: &str) -> Result<Date> {
-    let invalid = || usage("month must use YYYY-MM, YYYYMM, or YYYY/MM");
+fn parse_month_period(value: &str) -> Result<Period> {
+    if value == "this" {
+        return Ok(Period::CurrentMonth);
+    }
+    let invalid = || usage("month must be this, YYYY-MM, YYYYMM, or YYYY/MM");
     let (year, month) = match value.as_bytes() {
         [year @ .., b'-' | b'/', a, b] if year.len() == 4 => (year, &[*a, *b][..]),
         [year @ .., a, b] if year.len() == 4 => (year, &[*a, *b][..]),
@@ -260,7 +268,11 @@ fn parse_month(value: &str) -> Result<Date> {
     }
     let year = std::str::from_utf8(year)?.parse::<i16>()?;
     let month = std::str::from_utf8(month)?.parse::<i8>()?;
-    Date::new(year, month, 1).map_err(|_| usage("month must be a valid month"))
+    let from = Date::new(year, month, 1).map_err(|_| usage("month must be a valid month"))?;
+    Ok(Period::Dates {
+        from,
+        to: from.last_of_month(),
+    })
 }
 
 #[cfg(test)]

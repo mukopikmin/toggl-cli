@@ -46,6 +46,7 @@ pub fn settings(mut saved: SavedSummary, options: SummarySettings) -> Result<Sav
 pub(super) enum Period {
     Dates { from: Date, to: Date },
     Days(NonZeroU64),
+    CurrentMonth,
 }
 
 impl Period {

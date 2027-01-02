@@ -119,7 +119,7 @@ pub(super) struct SummaryArgs {
     /// Use a saved template and override its settings with explicit options
     #[arg(long)]
     pub template: Option<String>,
-    /// Summarize an entire month (YYYY-MM, YYYYMM, or YYYY/MM)
+    /// Summarize a full month (YYYY-MM, YYYYMM, YYYY/MM, or this for the current month)
     #[arg(long, conflicts_with_all = ["days", "start_date"])]
     pub month: Option<String>,
     /// Append daily totals in minutes (CSV, TSV, or table)
